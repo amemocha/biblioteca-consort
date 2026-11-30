@@ -1303,7 +1303,7 @@ function resetScore(){
  scorePageElements=[];scorePagesReady=null;scoreLastTimedMark=null;
  const view=$('scoreview');view.onscroll=null;view.replaceChildren();
  if(state.scoreUrl)URL.revokeObjectURL(state.scoreUrl);
- state.pdf=null;state.page=1;$('pdfNotice').hidden=true;
+ const previousPdf=state.pdf;state.pdf=null;if(previousPdf)Promise.resolve(previousPdf.destroy()).catch(()=>{});state.page=1;$('pdfNotice').hidden=true;
 }
 async function chooseScore(r,selection=studySelection){
  const request=++studyScoreRequest;
@@ -1334,7 +1334,9 @@ async function renderScorePdfPage(number){
  try{
   const page=await pdf.getPage(number);
   if(generation!==scoreViewerGeneration)return;
-  const viewport=page.getViewport({scale:2});
+  const base=page.getViewport({scale:1});
+  const renderScale=Math.min(2,Math.max(1,Math.min(1600,Math.max(640,container.clientWidth)*Math.min(window.devicePixelRatio||1,2))/base.width));
+  const viewport=page.getViewport({scale:renderScale});
   container.style.width='min(100%, '+Math.ceil(viewport.width)+'px)';
   container.style.aspectRatio=viewport.width+' / '+viewport.height;
   const canvas=document.createElement('canvas');
@@ -1353,7 +1355,7 @@ function renderScorePagesNearView(){
  const view=$('scoreview'),rect=view.getBoundingClientRect();
  for(let i=0;i<scorePageElements.length;i++){
   const box=scorePageElements[i].getBoundingClientRect();
-  if(box.bottom>rect.top-700&&box.top<rect.bottom+700)renderScorePdfPage(i+1);
+  if(box.bottom>rect.top-250&&box.top<rect.bottom+250)renderScorePdfPage(i+1);
  }
 }
 function scoreScrolled(){
@@ -1371,7 +1373,7 @@ async function prepareScorePdfPages(){
  scorePagesReady=(async()=>{
   const lib=await pdfLib();
   const pdf=await lib.getDocument({data:await state.score.blob.arrayBuffer()}).promise;
-  if(generation!==scoreViewerGeneration)return;
+  if(generation!==scoreViewerGeneration){await pdf.destroy();return;}
   state.pdf=pdf;
   const first=await pdf.getPage(1);
   if(generation!==scoreViewerGeneration)return;
@@ -1394,7 +1396,7 @@ async function prepareScorePdfPages(){
     for(const entry of entries){
      if(entry.isIntersecting)renderScorePdfPage(scorePageElements.indexOf(entry.target)+1);
     }
-   },{root:view,rootMargin:'700px 0px',threshold:0});
+   },{root:view,rootMargin:'250px 0px',threshold:0});
    for(const el of scorePageElements)scorePageObserver.observe(el);
   }else renderScorePagesNearView();
   $('pageLabel').textContent='1 / '+pdf.numPages;
@@ -2812,7 +2814,7 @@ async function pull(){
   const remote=await remoteList();
   const current=await allRecords();
   const byLocal=new Map(current.map(item=>[item.id,item]));
-  const versions=readRevisions(),revisionTokens=readRevisionTokens();
+  const versions=readRevisions(),revisionTokens=readRevisionTokens(),pendingSnapshot=pendingOperations();
   const folderRows=remote.filter(row=>row.metadata?.type==='folder');
   const fileRows=remote.filter(row=>row.metadata?.type!=='folder').sort(
    (a,b)=>Date.parse(b.updated_at||0)-Date.parse(a.updated_at||0)
@@ -2821,7 +2823,7 @@ async function pull(){
   let added=0,updated=0,removed=0,skippedPending=0,failed=0,firstError='';
   for(const row of ordered){
    const original=byLocal.get(row.id);
-   if(session.user.id===CONSORT_ADMIN_ID&&pendingOperations()[row.id]){skippedPending++;continue}
+   if(session.user.id===CONSORT_ADMIN_ID&&(pendingSnapshot[row.id]||pendingOperations()[row.id])){skippedPending++;continue}
    const remoteStamp=row.updated_at;
    if(row.metadata?.deleted){
     if(original){try{await localDelete(row.id);byLocal.delete(row.id);removed++}
@@ -2863,7 +2865,8 @@ async function pull(){
   if(added||updated||removed)await refresh();
   const files=remote.filter(row=>row.metadata?.type==='file'&&!row.metadata?.deleted);
   const cloudOnly=files.filter(row=>!(byLocal.get(row.id)?.blob instanceof Blob)).length;
-  const orphan=remote.filter(row=>!row.metadata?.deleted&&row.metadata?.parent&&!remote.some(p=>p.id===row.metadata.parent&&!p.metadata?.deleted)).length;
+  const activeIds=new Set(remote.filter(row=>!row.metadata?.deleted).map(row=>row.id));
+  const orphan=remote.filter(row=>!row.metadata?.deleted&&row.metadata?.parent&&!activeIds.has(row.metadata.parent)).length;
   status('Cuenta: '+files.length+' archivos y '+folderRows.filter(x=>!x.metadata?.deleted).length+' carpetas · '+added+
    ' nuevos en este dispositivo'+(updated?' · '+updated+' actualizados':'')+(removed?' · '+removed+' eliminaciones recibidas':'')+
    (cloudOnly?' · '+cloudOnly+' archivos se descargarán al abrirlos':'')+
@@ -3019,7 +3022,7 @@ async function synchronizeAll(){
 }
 window.consorteOrchestraSync=()=>synchronizeAll();
 setTimeout(()=>{if(session)synchronizeAll().catch(e=>status('Error al sincronizar: '+e.message))},500);
-setInterval(()=>{if(session)synchronizeAll().catch(e=>status('Error al sincronizar: '+e.message))},15000);
+setInterval(()=>{if(session&&!document.hidden&&navigator.onLine&&document.getElementById('player')?.paused!==false)synchronizeAll().catch(e=>status('Error al sincronizar: '+e.message))},60000);
 window.addEventListener('focus',()=>{if(session)queueCloudSync()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session)queueCloudSync()});
 window.addEventListener('online',()=>{if(session)synchronizeAll().catch(e=>status('Error al sincronizar: '+e.message))});
@@ -3903,6 +3906,6 @@ function mark(){const a=rows(),l=prompt('Letra de sección',found.find(x=>!a.som
 function draw(){box.hidden=!key();box.replaceChildren();if(!key())return;const h=document.createElement('strong');h.textContent='Audio por secciones';box.append(h);const b=document.createElement('div');box.append(b);for(const x of rows()){const btn=createButton(x.label,()=>{active={key:key(),label:x.label};p.currentTime=x.time;showPage(x.page);p.play().catch(()=>{});draw()});btn.title=formatTime(x.time)+' – '+(Number.isFinite(x.end)?formatTime(x.end):'siguiente sección');if(active?.label===x.label)btn.style.background='#3454c5',btn.style.color='white';b.append(btn)}b.append(createButton('Completo',()=>{active=null;p.currentTime=0;p.play().catch(()=>{});draw()}),createButton('Repetir: '+(repeat?'sí':'no'),()=>{repeat=!repeat;draw()}));if(consortCanEdit()){b.append(createButton('Detectar letras',scan),createButton('Marcar / corregir',mark),createButton('Quitar',()=>{const l=prompt('Letra a quitar');if(l)save(rows().filter(x=>x.label!==l.trim().toUpperCase()))}));const note=document.createElement('div');note.className='small';note.textContent=found.length?'Posibles letras: '+found.map(x=>x.label+' (p. '+x.page+')').join(', '):'Confirma el inicio de cada sección en el audio.';box.append(note)}}
 function boundary(){if(!active||active.key!==key())return;const a=rows(),i=a.findIndex(x=>x.label===active.label);if(i<0){active=null;return}if(p.currentTime>=(a[i].end??a[i+1]?.time??p.duration)){if(repeat){p.currentTime=a[i].time;p.play().catch(()=>{})}else{p.pause();active=null;draw()}}}
 p.addEventListener('timeupdate',boundary);p.addEventListener('ended',boundary);
-setInterval(()=>{const k=key();if(k!==last){last=k;active=null;found=[];signature='';draw()}const s=JSON.stringify(rows());if(s!==signature){signature=s;draw()}},700);draw();
+setInterval(()=>{if(document.hidden||!document.getElementById('study')?.classList.contains('active'))return;const k=key();if(k!==last){last=k;active=null;found=[];signature='';draw()}const s=JSON.stringify(rows());if(s!==signature){signature=s;draw()}},1500);draw();
 })();
 </script></body></html>
