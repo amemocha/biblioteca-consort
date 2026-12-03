@@ -23,7 +23,7 @@ const panel=document.createElement('section');
 panel.id='consortXmlSync';
 panel.style.cssText='padding:10px;margin:8px 0;border:1px solid #dce5ef;border-radius:10px;background:var(--card,#fff)';
 panel.hidden=true;
-panel.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><strong>Partitura sincronizada</strong><span id="consortXmlPosition" aria-live="off">—</span><label><input id="consortXmlFollow" type="checkbox" checked> Seguir partitura</label></div><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px"><label>Desfase (s) <input id="consortXmlOffset" type="number" step="0.05" value="0" style="width:84px"></label><label>Escala temporal <input id="consortXmlScale" type="number" step="0.001" min="0.25" max="4" value="1" style="width:84px"></label><button type="button" id="consortXmlAlign">Alinear compás actual</button><button type="button" id="consortXmlReset">Restablecer</button></div><p id="consortXmlStatus" class="small" style="margin:5px 0"></p>';
+panel.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><strong>Partitura sincronizada</strong><span id="consortXmlPosition" aria-live="off">—</span><label><input id="consortXmlFollow" type="checkbox" checked> Seguir partitura</label></div><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px"><label>Desfase (s) <input id="consortXmlOffset" type="number" step="0.05" value="0" style="width:84px"></label><label>Escala temporal <input id="consortXmlScale" type="number" step="0.001" min="0.25" max="4" value="1" style="width:84px"></label><button type="button" id="consortXmlAlign">Alinear posición actual</button><button type="button" id="consortXmlReset">Restablecer</button></div><p id="consortXmlStatus" class="small" style="margin:5px 0"></p>';
 view.before(panel);
 let folderContext=null, xmlState=null, generation=0, loader=null, raf=0;
 const status=t=>$('consortXmlStatus').textContent=t;
@@ -76,7 +76,7 @@ openLinkedPiece=async function(r){
  await oldOpen(next);
  if(state.piece?.id!==r.id)return;
  const selection=studySelection;
- if(!state.audio&&audios.length===1)await chooseAudio(audios[0],selection).catch(e=>{ $('audioName').textContent=e.message });
+ if(!explicitAudio&&audios.length===1&&state.audio?.id!==audios[0].id&&r.kind!=='audio')await chooseAudio(audios[0],selection).catch(e=>{ $('audioName').textContent=e.message });
  const xml=isXML(r)?r:scores.length===1?scores[0]:null;
  if(xml&&state.score?.id!==xml.id)await chooseScore(xml,selection).catch(()=>{});
  if(selection!==studySelection)return;
@@ -92,7 +92,7 @@ function drawVoices(){
 }
 const oldOpenRecord=openRecord;
 openRecord=async function(r){
- if(r?.type==='folder'&&!r.virtual){const subs=voiceFolders(r.id).filter(f=>anchor(f.id));const a=anchor(r.id);const chosen=folderRole(r)&&a?a:subs.length?(a||anchor((subs.find(f=>folderRole(f)==='General')||subs[0]).id)):null;if(chosen){state.folder=r.id;return openLinkedPiece(chosen)}}
+ if(r?.type==='folder'&&!r.virtual){const subs=voiceFolders(r.id).filter(f=>anchor(f.id));const a=anchor(r.id);const chosen=folderRole(r)&&a?a:subs.length?(a||anchor((subs.find(f=>folderRole(f)==='General')||subs[0]).id)):null;if(chosen){consortePushNavigation(consorteCurrentPage(),r.id);state.folder=r.id;return openLinkedPiece(chosen)}}
  return oldOpenRecord(r)
 };
 const oldRender=renderLibrary;
