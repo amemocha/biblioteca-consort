@@ -88,7 +88,7 @@ function drawVoices(){
  control.replaceChildren();const folder=rec(folderContext);if(!folder)return;
  const parent=folderRole(folder)?rec(folder.parent):folder;const options=parent?voiceFolders(parent.id).filter(f=>anchor(f.id)):[];
  if(options.length){const title=document.createElement('strong');title.textContent=parent.name+' · Voz';const select=document.createElement('select');select.setAttribute('aria-label','Voz para estudiar');if(anchor(parent.id))select.add(new Option('General / archivos de canción',parent.id));for(const f of options)select.add(new Option(f.name,f.id));select.value=folder.id;select.onchange=()=>{const a=anchor(select.value);if(a)openLinkedPiece(a).catch(e=>alert(e.message))};control.append(title,select)}
- control.append(createButton('Ver archivos de la canción',()=>goLibrary(parent?.id||folder.id)));
+ control.append(createButton('Ver archivos de la canción',()=>goLibrary(parent?.id||folder.id)));if(parent&&parent.id!==folder.id)control.append(createButton('Archivos de esta voz',()=>goLibrary(folder.id)));
 }
 const oldOpenRecord=openRecord;
 openRecord=async function(r){
