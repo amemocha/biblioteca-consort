@@ -1070,7 +1070,7 @@ function selectRecordDialog(records,title){return new Promise(resolve=>{let dlg=
 let studySelection=0,studyAudioRequest=0,studyScoreRequest=0;
 function consortStudyNormalize(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim()}
 function consortRecordVoice(record,records=state.records){
- const role=value=>{const v=consortStudyNormalize(value);return /\b(contrabajo|soprano|alto|tenor|bajo)\b/.exec(v)?.[1]||(/\bgeneral\b/.test(v)?'general':'')};
+ const role=value=>{const v=consortStudyNormalize(value);return /\b(segunda melodia|contramelodia|melodia|acompanamiento|contrabajo|soprano|alto|tenor|bajo|ritmo|general)\b/.exec(v)?.[1]||''};
  const own=role(record.name)||role(record.instrument);if(own)return own;
  const seen=new Set();let id=record.parent;
  while(id&&!seen.has(id)){seen.add(id);const folder=records.find(x=>x.id===id&&x.type==='folder');if(!folder)break;const v=role(folder.name);if(v)return v;id=folder.parent}
@@ -1107,14 +1107,14 @@ async function openLinkedPiece(r){
  const own=state.records.filter(x=>x.type==='file'&&x.id!==r.id&&valid(x));
  const voice=x=>consortRecordVoice(x);
  const compatible=x=>voice(x)===voice(r);
- const related=own.filter(x=>compatible(x)&&(sameSong(x)||sameName(x)&&(sameFolder(x)||voice(r)!=='')));
+ const related=own.filter(x=>compatible(x)&&(sameFolder(x)&&!!r.parent||sameSong(x)||sameName(x)&&sameFolder(x)));
  related.sort((a,b)=>Number(sameFolder(b))-Number(sameFolder(a)));
  // Resolver también vínculos guardados desde la otra tarjeta (partitura, audio o tablatura).
  const fields=['scoreId','audioId','tabId'];
  const linked=own.filter(x=>fields.some(k=>String(x[k]||'')===String(r.id)));
  const direct=fields.map(k=>rec(r[k])).filter(valid);
  const candidates=[...linked,...direct];
- const matches=(x,k)=>valid(x)&&(k==='audioId'?x.kind==='audio':k==='scoreId'?['pdf','image'].includes(x.kind):['pdf','image','other'].includes(x.kind));
+ const matches=(x,k)=>valid(x)&&(k==='audioId'?x.kind==='audio':k==='scoreId'?(['pdf','image'].includes(x.kind)||/\.(xml|musicxml|mxl)$/i.test(x.name||'')):['pdf','image','other'].includes(x.kind));
  function reciprocal(k){
   const found=new Map();
   for(const x of candidates){
@@ -1136,13 +1136,13 @@ async function openLinkedPiece(r){
  let audio=matches(rec(r.audioId),'audioId')?rec(r.audioId):null;
  let tablature=matches(rec(r.tabId),'tabId')?rec(r.tabId):null;
  const ownTab=/tablatura|\btab\b/i.test(r.name)||state.records.some(x=>String(x.tabId||'')===String(r.id));
- if(['pdf','image'].includes(r.kind)&&valid(r)&&!ownTab)score=r;
+ if((['pdf','image'].includes(r.kind)||/\.(xml|musicxml|mxl)$/i.test(r.name||''))&&valid(r)&&!ownTab)score=r;
  if(ownTab&&valid(r))tablature=r;
  if(r.kind==='audio'&&valid(r))audio=r;
  if(!score)score=reciprocal('scoreId');
  if(!audio)audio=reciprocal('audioId');
  if(!tablature)tablature=reciprocal('tabId');
- if(!score)score=first(x=>['pdf','image'].includes(x.kind)&&!/tablatura|\btab\b/i.test(x.name))||null;
+ if(!score)score=first(x=>sameFolder(x)&&/\.(xml|musicxml|mxl)$/i.test(x.name||''))||first(x=>['pdf','image'].includes(x.kind)&&!/tablatura|\btab\b/i.test(x.name))||null;
  if(!audio)audio=first(x=>x.kind==='audio')||null;
  if(!tablature)tablature=first(x=>['pdf','image','other'].includes(x.kind)&&/tablatura|\btab\b/i.test(x.name))||null;
  state.piece={...r,scoreId:score?.id||null,audioId:audio?.id||null,tabId:tablature?.id||null};
@@ -1470,7 +1470,7 @@ window.consorteAudioEditorBridge={
 };
 
 $('chooseScore').onclick=()=>pickExisting('score');$('chooseAudio').onclick=()=>pickExisting('audio');
-function pickExisting(kind){let rs=state.records.filter(r=>r.type==='file'&&(kind==='audio'?r.kind==='audio':['pdf','image'].includes(r.kind)));if(!rs.length){alert('No hay archivos de este tipo en la biblioteca. Usa el selector de abajo para elegir uno del dispositivo.');return}let names=rs.map((r,i)=>`${i+1}. ${r.name}`).join('\n');let v=prompt('Escribe el número del archivo:\n'+names);let n=Number(v);if(!Number.isInteger(n)||n<1||n>rs.length)return;kind==='audio'?chooseAudio(rs[n-1]):chooseScore(rs[n-1])}
+function pickExisting(kind){let rs=state.records.filter(r=>r.type==='file'&&(kind==='audio'?r.kind==='audio':(['pdf','image'].includes(r.kind)||/\.(xml|musicxml|mxl)$/i.test(r.name||''))));if(!rs.length){alert('No hay archivos de este tipo en la biblioteca. Usa el selector de abajo para elegir uno del dispositivo.');return}let names=rs.map((r,i)=>`${i+1}. ${r.name}`).join('\n');let v=prompt('Escribe el número del archivo:\n'+names);let n=Number(v);if(!Number.isInteger(n)||n<1||n>rs.length)return;kind==='audio'?chooseAudio(rs[n-1]):chooseScore(rs[n-1])}
 $('directScore').onchange=e=>{let f=e.target.files[0];if(f)chooseScore({id:'direct_'+f.name,name:f.name,blob:f,kind:getKind(f)});e.target.value=''};$('directAudio').onchange=e=>{let f=e.target.files[0];if(f)chooseAudio({id:'direct_'+f.name,name:f.name,blob:f,kind:'audio'});e.target.value=''};
 function currentMarkDocument(){return !$('tabView').hidden&&state.currentTab?state.currentTab:state.score}
 function loadCurrentMarks(){const doc=currentMarkDocument();try{const data=JSON.parse(doc?localStorage.getItem((consortCanEdit()?'':'consort_shared_')+'consorte_marks_'+doc.id)||'[]':'[]');state.marks=Array.isArray(data)?data.filter(m=>Number.isFinite(m.time)&&Number.isInteger(m.page)&&m.page>0):[]}catch{state.marks=[]}scoreLastTimedMark=null;renderMarks()}
@@ -3908,4 +3908,4 @@ function boundary(){if(!active||active.key!==key())return;const a=rows(),i=a.fin
 p.addEventListener('timeupdate',boundary);p.addEventListener('ended',boundary);
 setInterval(()=>{if(document.hidden||!document.getElementById('study')?.classList.contains('active'))return;const k=key();if(k!==last){last=k;active=null;found=[];signature='';draw()}const s=JSON.stringify(rows());if(s!==signature){signature=s;draw()}},1500);draw();
 })();
-</script></body></html>
+</script><script src="./consorte-study-musicxml.js?v=20261202"></script></body></html>
