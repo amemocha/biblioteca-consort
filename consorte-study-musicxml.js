@@ -26,7 +26,7 @@ panel.innerHTML='<div class="consort-xml-toolbar"><button type="button" class="p
 view.before(panel);
 let folderContext=null, xmlState=null, generation=0, loader=null, raf=0;
 const status=t=>$('consortXmlStatus').textContent=t;
-function stopXML(){generation++;cancelAnimationFrame(raf);raf=0;if(xmlState){try{xmlState.osmd.clear()}catch{}xmlState=null}panel.hidden=true;view.classList.remove('consort-xml-notation');$('consortXmlListen').disabled=true;for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=false}
+function stopXML(){generation++;cancelAnimationFrame(raf);raf=0;if(xmlState){try{xmlState.osmd.clear()}catch{}xmlState=null}panel.hidden=true;$('chooseStudyMusicXml').hidden=false;view.classList.remove('consort-xml-notation');$('consortXmlListen').disabled=true;for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=false}
 const originalReset=resetScore;
 resetScore=function(){
  if(String(state.audio?.id||'').startsWith('xml_generated_')){
@@ -41,7 +41,7 @@ resetScore=function(){
  stopXML();
  return originalReset.apply(this,arguments);
 };
-function audioKey(){return xmlState&&state.audio?'consort_xml_align_v1_'+xmlState.record.id+'_'+state.audio.id:''}
+function audioKey(){return xmlState&&state.audio?'consort_xml_align_v1_'+xmlState.record.id+(xmlState.section?'_'+xmlState.section:'')+'_'+state.audio.id:''}
 function readAlignment(){const key=audioKey();let a={};try{a=JSON.parse(localStorage.getItem(key)||'{}')}catch{}$('consortXmlOffset').value=Number.isFinite(a.offset)?a.offset:0;$('consortXmlScale').value=a.scale>0?a.scale:1;if(xmlState){xmlState.key=key;xmlState.index=-1}}
 function values(){return {offset:Number($('consortXmlOffset').value)||0,scale:Math.min(4,Math.max(.25,Number($('consortXmlScale').value)||1))}}
 function saveAlignment(){const k=audioKey();if(k)try{localStorage.setItem(k,JSON.stringify(values()))}catch{};if(xmlState)xmlState.index=-1;sync()}
@@ -49,7 +49,48 @@ for(const id of ['consortXmlOffset','consortXmlScale','consortXmlFollow'])$(id).
 $('consortXmlReset').onclick=()=>{$('consortXmlOffset').value=0;$('consortXmlScale').value=1;saveAlignment()};
 $('consortXmlAlign').onclick=()=>{if(!xmlState||!state.audio)return;const {scale}=values(),idx=Math.max(0,xmlState.index);$('consortXmlOffset').value=(player.currentTime-xmlState.timeline[idx].time*scale).toFixed(3);saveAlignment()};
 function loadRenderer(){if(window.opensheetmusicdisplay?.OpenSheetMusicDisplay)return Promise.resolve(window.opensheetmusicdisplay);if(!loader)loader=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@2.2.1/build/opensheetmusicdisplay.min.js';s.onload=()=>window.opensheetmusicdisplay?.OpenSheetMusicDisplay?resolve(window.opensheetmusicdisplay):reject(Error('Visor no disponible'));s.onerror=()=>reject(Error('No se pudo descargar el visor MusicXML'));document.head.append(s)}).catch(e=>{loader=null;throw e});return loader}
-async function xmlText(record){
+// Some Audiveris exports append each printed part after the full score,
+// often reusing the last MusicXML part for all the appended pages.
+function selectPrintedVoice(document,voice){
+ if(!voice||voice==='General')return '';
+ const root=document.documentElement;
+ const parts=[...root.querySelectorAll(':scope > part')];
+ if(parts.length<2)return '';
+ const credits=[...root.querySelectorAll(':scope > credit')];
+ const headings=credits.flatMap(credit=>[...credit.querySelectorAll('credit-words')].map(word=>({
+  voice:folderRole({name:word.textContent}),page:Number(credit.getAttribute('page')||1)
+ }))).filter(heading=>heading.voice&&Number.isInteger(heading.page)&&heading.page>1);
+ const starts=[...new Set(headings.filter(heading=>heading.voice===voice).map(heading=>heading.page))];
+ if(starts.length!==1)return '';
+ const first=starts[0];
+ const last=Math.min(...headings.filter(heading=>heading.page>first).map(heading=>heading.page));
+ const reference=[...parts[0].querySelectorAll(':scope > measure')];
+ const breaks=[0,...reference.flatMap((measure,index)=>index&&measure.querySelector('print[new-page="yes"]')?[index]:[])];
+ if(breaks[first-1]===undefined||(last!==Infinity&&breaks[last-1]===undefined))return '';
+ const start=breaks[first-1],end=last===Infinity?reference.length:breaks[last-1];
+ const candidates=parts.map(part=>({
+  part,measures:[...part.querySelectorAll(':scope > measure')].slice(start,end)
+ })).filter(({measures})=>measures.some(measure=>measure.querySelector('note > pitch')));
+ if(candidates.length!==1||candidates[0].measures.length!==end-start)return '';
+ const [{part,measures}]=candidates;
+ const partList=root.querySelector(':scope > part-list');
+ const entry=[...partList.querySelectorAll(':scope > score-part')].find(item=>item.getAttribute('id')===part.getAttribute('id'));
+ const partName=entry?.querySelector('part-name');
+ if(!partName)return '';
+ partList.replaceChildren(entry);
+ partName.textContent='Guitarra '+voice;
+ part.replaceChildren(...measures);
+ measures.forEach((measure,index)=>measure.setAttribute('number',String(index+1)));
+ measures[0].querySelector('print')?.removeAttribute('new-page');
+ for(const other of parts)if(other!==part)other.remove();
+ for(const credit of credits){
+  const page=Number(credit.getAttribute('page')||1);
+  if(page<first||page>=last)credit.remove();
+  else credit.setAttribute('page',String(page-first+1));
+ }
+ return voice;
+}
+async function xmlText(record,voice){
  const ready=await window.consorteEnsureCloudFile?.(record)||record;
  if(!(ready.blob instanceof Blob))throw Error('Partitura no disponible');
  let source;
@@ -67,6 +108,7 @@ async function xmlText(record){
  }
  const document=new DOMParser().parseFromString(source,'application/xml');
  if(document.querySelector('parsererror')||document.documentElement.localName!=='score-partwise')throw Error('Se necesita MusicXML score-partwise válido');
+ const section=selectPrintedVoice(document,voice);
  // Some OMR exports write zero-length rests that VexFlow cannot draw.
  const emptyRests=[...document.querySelectorAll('note')].filter(note=>note.querySelector('rest')&&note.querySelector('duration')?.textContent.trim()==='0');
  for(const rest of emptyRests)rest.remove();
@@ -75,8 +117,8 @@ async function xmlText(record){
  const forward=document.querySelector('repeat[direction="forward"]');
  const incompleteRepeats=forward&&!document.querySelector('repeat[direction="backward"]')&&document.querySelector('ending');
  if(incompleteRepeats)for(const mark of document.querySelectorAll('barline > repeat, barline > ending'))mark.remove();
- if(emptyRests.length||incompleteRepeats)source=new XMLSerializer().serializeToString(document);
- return {source,ready};
+ if(section||emptyRests.length||incompleteRepeats)source=new XMLSerializer().serializeToString(document);
+ return {source,ready,section};
 }
 async function loadStudyScore(osmd,source){
  try{
@@ -172,13 +214,25 @@ async function renderStudyAudio(points,isCurrent){
 }
 
 const listen=$('consortXmlListen');
+const chooseMusicXml=$('chooseStudyMusicXml');
+chooseMusicXml.hidden=false;
+chooseMusicXml.onclick=()=>pickExisting('musicxml');
+const directMusicXml=$('directStudyMusicXml');
+directMusicXml.onchange=()=>{
+ const file=directMusicXml.files?.[0];
+ directMusicXml.value='';
+ if(file)openLocalMusicXml(file);
+};
+function openLocalMusicXml(file){
+ return chooseScore({id:'direct_'+file.name,name:file.name,blob:file,kind:'other'}).catch(error=>alert(error.message));
+}
 async function playStudyScore(){
  const score=xmlState;
  if(!score||listen.disabled)return;
  const selection=studySelection,audioRequest=studyAudioRequest;
  const visible=()=>score===xmlState&&selection===studySelection&&$('study').classList.contains('active');
  const current=()=>visible()&&audioRequest===studyAudioRequest;
- const id='xml_generated_'+score.record.id;
+ const id='xml_generated_'+score.record.id+(score.section?'_'+score.section:'');
  if(state.audio?.id===id){await player.play().catch(()=>status('Pulsa Reproducir en el reproductor.'));return}
  listen.disabled=true;
  status('Generando audio desde la partitura…');
@@ -192,7 +246,7 @@ async function playStudyScore(){
   $('consortXmlScale').value=1;
   $('consortXmlFollow').checked=true;
   saveAlignment();
-  status('Audio generado desde este MusicXML.');
+  status(score.section?'Audio de Guitarra '+score.section+' generado desde la transcripción. Revisa las notas contra el PDF.':'Audio generado desde este MusicXML.');
   await player.play().catch(()=>status('Audio listo. Pulsa Escuchar MusicXML para reproducir.'));
  }catch(error){if(xmlState===score)status('No se pudo generar audio: '+error.message)}
  finally{if(xmlState===score)listen.disabled=false}
@@ -206,10 +260,12 @@ player.addEventListener('play',()=>{if(!raf&&xmlState)raf=requestAnimationFrame(
 const oldChoose=chooseScore;
 chooseScore=async function(r,selection=studySelection){
  if(!isXML(r))return oldChoose(r,selection);
+ const selectedFile=state.piece;
+ const voice=folderRole(rec(r.parent))||(selectedFile?role(consortRecordVoice(selectedFile)):'');
  const request=++studyScoreRequest;resetScore();const token=generation;
  $('tabView').hidden=true;view.hidden=false;panel.hidden=false;status('Cargando MusicXML…');
  $('scoreName').textContent=r.name;view.textContent='Preparando partitura digital…';
- try{const [{source,ready},api]=await Promise.all([xmlText(r),loadRenderer()]);
+ try{const [{source,ready,section},api]=await Promise.all([xmlText(r,voice),loadRenderer()]);
  if(token!==generation||selection!==studySelection||request!==studyScoreRequest)return;
  view.replaceChildren();const host=document.createElement('div');host.className='consort-xml-paper';view.classList.add('consort-xml-notation');view.append(host);
  // Declaring the white page tells the renderer to layer its cursor above it.
@@ -218,7 +274,9 @@ chooseScore=async function(r,selection=studySelection){
   cursorsOptions:[{type:1,color:'#1664e8',alpha:1,follow:false}]
  });
  await loadStudyScore(osmd,source);if(token!==generation||selection!==studySelection||request!==studyScoreRequest){osmd.clear();return}
- osmd.render();const timeline=buildTimeline(osmd);state.score=ready;state.marks=[];renderMarks();xmlState={osmd,timeline,record:ready,index:-1,key:null};for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=true;$('pageLabel').textContent='MusicXML';readAlignment();listen.disabled=false;status('Pulsa Escuchar MusicXML para seguir esta partitura.');update();if(!player.paused&&!raf)raf=requestAnimationFrame(frame);
+ osmd.render();const timeline=buildTimeline(osmd);state.score=ready;state.marks=[];renderMarks();xmlState={osmd,timeline,record:ready,section,index:-1,key:null};for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=true;$('pageLabel').textContent='MusicXML';readAlignment();listen.disabled=false;chooseMusicXml.hidden=true;
+ if(section)$('scoreName').textContent='Guitarra '+section+' · Transcripción MusicXML';
+ status(state.audio?'El cursor sigue el audio seleccionado. También puedes escuchar el audio generado desde este MusicXML.':'Pulsa Escuchar MusicXML para seguir esta partitura.');update();if(!player.paused&&!raf)raf=requestAnimationFrame(frame);
  }catch(e){if(token===generation&&selection===studySelection){view.textContent='No se pudo mostrar MusicXML: '+e.message;status('Puedes seleccionar un PDF y seguir utilizando las marcas manuales.')}throw e}
 };
 const oldOpen=openLinkedPiece;
@@ -238,9 +296,13 @@ openLinkedPiece=async function(r){
  await opening;
  if(selection!==studySelection||state.piece?.id!==r.id)return;
  if(!explicitAudio&&audios.length===1&&state.audio?.id!==audios[0].id&&r.kind!=='audio')await chooseAudio(audios[0],selection).catch(e=>{ $('audioName').textContent=e.message });
- const xml=isXML(r)?r:scores.length===1?scores[0]:null;
+ const linked=rec(r.scoreId);
+ const xml=isXML(r)?r:isXML(linked)?linked:scores.length===1?scores[0]:null;
  if(xml&&state.score?.id!==xml.id)await chooseScore(xml,selection).catch(()=>{});
  if(selection!==studySelection)return;
+ if(!xmlState&&!isXML(state.score)&&['pdf','image'].includes(state.score?.kind)){
+  $('scoreName').textContent=state.score.name+' · Por páginas';
+ }
  folderContext=currentFolder?.id||null;drawVoices();
  return selection;
 };
@@ -248,11 +310,11 @@ async function openVoice(folder,record=anchor(folder.id)){
  if(!record)return;
  const selection=await openLinkedPiece(record);
  if(!folderRole(folder)||selection!==studySelection||!$('study').classList.contains('active'))return;
- if(xmlState?.record.parent===folder.id){
+ if(xmlState){
   await playStudyScore();
  }else if(!media(folder.id).some(isXML)){
   const message=document.createElement('small');
-  message.textContent='Esta voz todavía no tiene una partitura MusicXML.';
+  message.textContent='Para ver la línea azul, pulsa Seguir con MusicXML y elige la partitura de esta voz.';
   control.append(message);
  }
 }
@@ -282,5 +344,5 @@ renderLibrary=function(){
  });b.id='consortOrganizeVoices';$('items').before(b);return result;
 };
 // Permite escoger un XML desde el dispositivo sin convertirlo a PDF.
-const direct=$('directScore');if(direct){direct.accept=(direct.accept||'.pdf,image/*')+',.musicxml,.mxl,.xml';direct.addEventListener('change',e=>{const f=e.target.files?.[0];if(f&&/\.(mxl|musicxml|xml)$/i.test(f.name)){e.stopImmediatePropagation();chooseScore({id:'direct_'+f.name,name:f.name,blob:f,kind:'other'}).catch(e=>alert(e.message));direct.value=''}},true)}
+const direct=$('directScore');if(direct){direct.accept=(direct.accept||'.pdf,image/*')+',.musicxml,.mxl,.xml';direct.addEventListener('change',e=>{const f=e.target.files?.[0];if(f&&/\.(mxl|musicxml|xml)$/i.test(f.name)){e.stopImmediatePropagation();openLocalMusicXml(f);direct.value=''}},true)}
 })();
