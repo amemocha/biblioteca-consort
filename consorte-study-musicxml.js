@@ -22,11 +22,15 @@ $('studyPieceName').after(control);
 const panel=document.createElement('section');
 panel.id='consortXmlSync';
 panel.hidden=true;
-panel.innerHTML='<div class="consort-xml-toolbar"><button type="button" class="primary" id="consortXmlListen" disabled>Escuchar MusicXML</button><strong>Partitura sincronizada</strong><span id="consortXmlPosition" aria-live="off">—</span><label><input id="consortXmlFollow" type="checkbox" checked> Seguir partitura</label></div><details class="consort-xml-adjust"><summary>Ajustar sincronización</summary><div class="consort-xml-toolbar"><label>Desfase (s) <input id="consortXmlOffset" type="number" step="0.05" value="0" style="width:84px"></label><label>Escala temporal <input id="consortXmlScale" type="number" step="0.001" min="0.25" max="4" value="1" style="width:84px"></label><button type="button" id="consortXmlAlign">Alinear posición actual</button><button type="button" id="consortXmlReset">Restablecer</button></div></details><p id="consortXmlStatus" class="small" role="status"></p>';
+panel.innerHTML='<div class="consort-xml-toolbar"><button type="button" class="primary" id="consortXmlListen" disabled>Escuchar MusicXML</button><strong>Partitura sincronizada</strong><span id="consortXmlPosition" aria-live="off">—</span><label><input id="consortXmlFollow" type="checkbox" checked> Desplazar con el audio</label><button type="button" id="consortXmlLocate">Volver al cursor</button></div><div class="consort-xml-toolbar consort-xml-view-tools"><label id="consortXmlVoiceControl" hidden>Voz del archivo <select id="consortXmlVoice"></select></label><label>Tamaño <select id="consortXmlZoom" aria-label="Tamaño de partitura"><option>60%</option><option>75%</option><option>85%</option><option selected>100%</option><option>125%</option></select></label></div><details class="consort-xml-adjust"><summary>Ajustar sincronización</summary><div class="consort-xml-toolbar"><label>Desfase (s) <input id="consortXmlOffset" type="number" step="0.05" value="0" style="width:84px"></label><label>Escala temporal <input id="consortXmlScale" type="number" step="0.001" min="0.25" max="4" value="1" style="width:84px"></label><button type="button" id="consortXmlAlign">Alinear posición actual</button><button type="button" id="consortXmlReset">Restablecer</button></div></details><p id="consortXmlStatus" class="small" role="status"></p>';
 view.before(panel);
 let folderContext=null, xmlState=null, generation=0, loader=null, raf=0;
+let scrollTarget=null, drag=null, preferredZoom=null;
+const follow=$('consortXmlFollow');
+const zoom=$('consortXmlZoom');
+const voiceSelect=$('consortXmlVoice');
 const status=t=>$('consortXmlStatus').textContent=t;
-function stopXML(){generation++;cancelAnimationFrame(raf);raf=0;if(xmlState){try{xmlState.osmd.clear()}catch{}xmlState=null}panel.hidden=true;$('chooseStudyMusicXml').hidden=false;view.classList.remove('consort-xml-notation');$('consortXmlListen').disabled=true;for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=false}
+function stopXML(){scrollTarget=null;drag=null;view.classList.remove('consort-xml-dragging');generation++;cancelAnimationFrame(raf);raf=0;if(xmlState){try{xmlState.osmd.clear()}catch{}xmlState=null}panel.hidden=true;$('chooseStudyMusicXml').hidden=false;view.classList.remove('consort-xml-notation');$('consortXmlListen').disabled=true;for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=false}
 const originalReset=resetScore;
 resetScore=function(){
  if(String(state.audio?.id||'').startsWith('xml_generated_')){
@@ -45,34 +49,44 @@ function audioKey(){return xmlState&&state.audio?'consort_xml_align_v1_'+xmlStat
 function readAlignment(){const key=audioKey();let a={};try{a=JSON.parse(localStorage.getItem(key)||'{}')}catch{}$('consortXmlOffset').value=Number.isFinite(a.offset)?a.offset:0;$('consortXmlScale').value=a.scale>0?a.scale:1;if(xmlState){xmlState.key=key;xmlState.index=-1}}
 function values(){return {offset:Number($('consortXmlOffset').value)||0,scale:Math.min(4,Math.max(.25,Number($('consortXmlScale').value)||1))}}
 function saveAlignment(){const k=audioKey();if(k)try{localStorage.setItem(k,JSON.stringify(values()))}catch{};if(xmlState)xmlState.index=-1;sync()}
-for(const id of ['consortXmlOffset','consortXmlScale','consortXmlFollow'])$(id).addEventListener('change',saveAlignment);
+for(const id of ['consortXmlOffset','consortXmlScale'])$(id).addEventListener('change',saveAlignment);
 $('consortXmlReset').onclick=()=>{$('consortXmlOffset').value=0;$('consortXmlScale').value=1;saveAlignment()};
 $('consortXmlAlign').onclick=()=>{if(!xmlState||!state.audio)return;const {scale}=values(),idx=Math.max(0,xmlState.index);$('consortXmlOffset').value=(player.currentTime-xmlState.timeline[idx].time*scale).toFixed(3);saveAlignment()};
 function loadRenderer(){if(window.opensheetmusicdisplay?.OpenSheetMusicDisplay)return Promise.resolve(window.opensheetmusicdisplay);if(!loader)loader=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@2.2.1/build/opensheetmusicdisplay.min.js';s.onload=()=>window.opensheetmusicdisplay?.OpenSheetMusicDisplay?resolve(window.opensheetmusicdisplay):reject(Error('Visor no disponible'));s.onerror=()=>reject(Error('No se pudo descargar el visor MusicXML'));document.head.append(s)}).catch(e=>{loader=null;throw e});return loader}
 // Some Audiveris exports append each printed part after the full score,
 // often reusing the last MusicXML part for all the appended pages.
-function selectPrintedVoice(document,voice){
- if(!voice||voice==='General')return '';
+function printedVoiceSections(document){
  const root=document.documentElement;
- const parts=[...root.querySelectorAll(':scope > part')];
- if(parts.length<2)return '';
- const credits=[...root.querySelectorAll(':scope > credit')];
- const headings=credits.flatMap(credit=>[...credit.querySelectorAll('credit-words')].map(word=>({
-  voice:folderRole({name:word.textContent}),page:Number(credit.getAttribute('page')||1)
- }))).filter(heading=>heading.voice&&Number.isInteger(heading.page)&&heading.page>1);
- const starts=[...new Set(headings.filter(heading=>heading.voice===voice).map(heading=>heading.page))];
- if(starts.length!==1)return '';
- const first=starts[0];
- const last=Math.min(...headings.filter(heading=>heading.page>first).map(heading=>heading.page));
- const reference=[...parts[0].querySelectorAll(':scope > measure')];
+ const parts=[...root.querySelectorAll(':scope > part')].map(part=>({
+  part,measures:[...part.querySelectorAll(':scope > measure')]
+ }));
+ const sections=new Map();
+ if(parts.length<2)return sections;
+ const headings=[...root.querySelectorAll(':scope > credit > credit-words')].map(word=>({
+  voice:folderRole({name:word.textContent}),page:Number(word.parentElement.getAttribute('page')||1)
+ })).filter(heading=>heading.voice&&heading.voice!=='General'&&Number.isInteger(heading.page)&&heading.page>1);
+ const reference=parts[0].measures;
  const breaks=[0,...reference.flatMap((measure,index)=>index&&measure.querySelector('print[new-page="yes"]')?[index]:[])];
- if(breaks[first-1]===undefined||(last!==Infinity&&breaks[last-1]===undefined))return '';
- const start=breaks[first-1],end=last===Infinity?reference.length:breaks[last-1];
- const candidates=parts.map(part=>({
-  part,measures:[...part.querySelectorAll(':scope > measure')].slice(start,end)
- })).filter(({measures})=>measures.some(measure=>measure.querySelector('note > pitch')));
- if(candidates.length!==1||candidates[0].measures.length!==end-start)return '';
- const [{part,measures}]=candidates;
+ for(const voice of new Set(headings.map(heading=>heading.voice))){
+  const starts=[...new Set(headings.filter(heading=>heading.voice===voice).map(heading=>heading.page))];
+  if(starts.length!==1)continue;
+  const first=starts[0];
+  const last=Math.min(...headings.filter(heading=>heading.page>first).map(heading=>heading.page));
+  if(breaks[first-1]===undefined||(last!==Infinity&&breaks[last-1]===undefined))continue;
+  const start=breaks[first-1],end=last===Infinity?reference.length:breaks[last-1];
+  const candidates=parts.map(({part,measures})=>({part,measures:measures.slice(start,end)}))
+   .filter(({measures})=>measures.some(measure=>measure.querySelector('note > pitch')));
+  if(candidates.length===1&&candidates[0].measures.length===end-start)sections.set(voice,{...candidates[0],first,last});
+ }
+ return sections;
+}
+function selectPrintedVoice(document,sections,voice){
+ const section=sections.get(voice);
+ if(!section)return '';
+ const {part,measures,first,last}=section;
+ const root=document.documentElement;
+ const parts=root.querySelectorAll(':scope > part');
+ const credits=root.querySelectorAll(':scope > credit');
  const partList=root.querySelector(':scope > part-list');
  const entry=[...partList.querySelectorAll(':scope > score-part')].find(item=>item.getAttribute('id')===part.getAttribute('id'));
  const partName=entry?.querySelector('part-name');
@@ -108,7 +122,8 @@ async function xmlText(record,voice){
  }
  const document=new DOMParser().parseFromString(source,'application/xml');
  if(document.querySelector('parsererror')||document.documentElement.localName!=='score-partwise')throw Error('Se necesita MusicXML score-partwise válido');
- const section=selectPrintedVoice(document,voice);
+ const sections=printedVoiceSections(document);
+ const section=selectPrintedVoice(document,sections,voice);
  // Some OMR exports write zero-length rests that VexFlow cannot draw.
  const emptyRests=[...document.querySelectorAll('note')].filter(note=>note.querySelector('rest')&&note.querySelector('duration')?.textContent.trim()==='0');
  for(const rest of emptyRests)rest.remove();
@@ -118,7 +133,7 @@ async function xmlText(record,voice){
  const incompleteRepeats=forward&&!document.querySelector('repeat[direction="backward"]')&&document.querySelector('ending');
  if(incompleteRepeats)for(const mark of document.querySelectorAll('barline > repeat, barline > ending'))mark.remove();
  if(section||emptyRests.length||incompleteRepeats)source=new XMLSerializer().serializeToString(document);
- return {source,ready,section};
+ return {source,ready,section,voices:[...sections.keys()]};
 }
 async function loadStudyScore(osmd,source){
  try{
@@ -244,7 +259,6 @@ async function playStudyScore(){
   if(!visible()||state.audio?.id!==id)return;
   $('consortXmlOffset').value=0;
   $('consortXmlScale').value=1;
-  $('consortXmlFollow').checked=true;
   saveAlignment();
   status(score.section?'Audio de Guitarra '+score.section+' generado desde la transcripción. Revisa las notas contra el PDF.':'Audio generado desde este MusicXML.');
   await player.play().catch(()=>status('Audio listo. Pulsa Escuchar MusicXML para reproducir.'));
@@ -252,20 +266,129 @@ async function playStudyScore(){
  finally{if(xmlState===score)listen.disabled=false}
 }
 listen.onclick=playStudyScore;
-function sync(){const x=xmlState;if(!x||state.score?.id!==x.record.id)return;if(x.key!==audioKey())readAlignment();if(!$('consortXmlFollow').checked)return;const {offset,scale}=values(),t=(player.currentTime-offset)/scale;let lo=0,hi=x.timeline.length;while(lo<hi){const m=(lo+hi)>>1;if(x.timeline[m].time<=t+0.015)lo=m+1;else hi=m}const target=Math.max(0,lo-1);if(target===x.index)return;const c=x.osmd.cursor;if(x.index<0||target<x.index){c.reset();x.index=0}const it=iteratorOf(c);while(x.index<target&&!it.EndReached){it.moveToNext();x.index++}c.update();c.show();$('consortXmlPosition').textContent='Compás '+x.timeline[target].measure;const el=c.cursorElement;if(el&&document.getElementById('study')?.classList.contains('active')){const rect=el.getBoundingClientRect(),vr=view.getBoundingClientRect();if(rect.top<Math.max(0,vr.top)||rect.bottom>Math.min(innerHeight,vr.bottom))el.scrollIntoView({block:'center',inline:'nearest',behavior:'auto'})}}
+function scrollScore(top,left){
+ const next={
+  top:Math.round(Math.max(0,Math.min(top,view.scrollHeight-view.clientHeight))),
+  left:Math.round(Math.max(0,Math.min(left,view.scrollWidth-view.clientWidth)))
+ };
+ if(Math.abs(view.scrollTop-next.top)<1&&Math.abs(view.scrollLeft-next.left)<1)return;
+ scrollTarget=next;
+ view.scrollTo(next);
+}
+function moveToCursor(force=false){
+ const cursor=xmlState?.osmd.cursor.cursorElement;
+ if(!cursor||view.hidden||!$('study').classList.contains('active'))return;
+ const rect=cursor.getBoundingClientRect(),frame=view.getBoundingClientRect();
+ const top=frame.top+view.clientTop,left=frame.left+view.clientLeft;
+ const bottom=top+view.clientHeight,right=left+view.clientWidth;
+ if(!rect.height||!view.clientHeight)return;
+ // Large systems can be taller than the viewport. Follow when the line
+ // leaves the viewport instead of pulling back whenever an end is clipped.
+ const vertical=force||rect.bottom<=top+12||rect.top>=bottom-12;
+ const horizontal=force||rect.right<=left+12||rect.left>=right-12;
+ if(vertical||horizontal)scrollScore(
+  view.scrollTop+(vertical?rect.top-top-Math.max(12,(view.clientHeight-rect.height)/2):0),
+  view.scrollLeft+(horizontal?rect.left-left-(view.clientWidth-rect.width)/2:0)
+ );
+}
+function pauseAutoScroll(){
+ if(xmlState)follow.checked=false;
+}
+for(const event of ['wheel','touchmove'])view.addEventListener(event,pauseAutoScroll,{passive:true});
+view.addEventListener('keydown',event=>{
+ if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown','Home','End',' '].includes(event.key))pauseAutoScroll();
+});
+view.addEventListener('scroll',()=>{
+ if(!xmlState)return;
+ if(scrollTarget&&Math.abs(view.scrollTop-scrollTarget.top)<2&&Math.abs(view.scrollLeft-scrollTarget.left)<2){
+  scrollTarget=null;
+  return;
+ }
+ scrollTarget=null;
+ pauseAutoScroll();
+},{passive:true});
+view.addEventListener('pointerdown',event=>{
+ if(xmlState&&event.pointerType==='mouse'&&event.button===0&&event.target.closest('.consort-xml-paper')){
+  drag={id:event.pointerId,x:event.clientX,y:event.clientY,top:view.scrollTop,left:view.scrollLeft};
+ }
+});
+view.addEventListener('pointermove',event=>{
+ if(!drag||event.pointerId!==drag.id)return;
+ if(!(event.buttons&1)){drag=null;view.classList.remove('consort-xml-dragging');return}
+ const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+ if(!drag.active&&Math.hypot(dx,dy)<4)return;
+ if(!drag.active){
+  drag.active=true;
+  view.setPointerCapture(event.pointerId);
+  view.classList.add('consort-xml-dragging');
+  pauseAutoScroll();
+ }
+ view.scrollLeft=drag.left-dx;
+ view.scrollTop=drag.top-dy;
+});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])view.addEventListener(event,()=>{
+ drag=null;
+ view.classList.remove('consort-xml-dragging');
+});
+function locateCursor(){
+ follow.checked=true;
+ update();
+ moveToCursor(true);
+}
+$('consortXmlLocate').onclick=locateCursor;
+follow.onchange=()=>{if(follow.checked)locateCursor()};
+zoom.onchange=()=>{
+ if(!xmlState)return;
+ const ratio=view.scrollTop/Math.max(1,view.scrollHeight);
+ const left=view.scrollLeft;
+ preferredZoom=parseInt(zoom.value,10)/100;
+ xmlState.osmd.Zoom=preferredZoom;
+ xmlState.osmd.render();
+ xmlState.index=-1;
+ update();
+ if(!follow.checked)scrollScore(view.scrollHeight*ratio,left);
+};
+voiceSelect.onchange=async()=>{
+ if(!xmlState)return;
+ const {record}=xmlState;
+ const wasPlaying=String(state.audio?.id||'').startsWith('xml_generated_')&&!player.paused;
+ await chooseScore(record,studySelection,voiceSelect.value).catch(()=>{});
+ if(wasPlaying&&xmlState?.record.id===record.id)await playStudyScore();
+};
+function sync(){
+ const x=xmlState;
+ if(!x||state.score?.id!==x.record.id)return;
+ if(x.key!==audioKey())readAlignment();
+ const {offset,scale}=values(),t=(player.currentTime-offset)/scale;
+ let lo=0,hi=x.timeline.length;
+ while(lo<hi){
+  const mid=(lo+hi)>>1;
+  if(x.timeline[mid].time<=t+0.015)lo=mid+1;
+  else hi=mid;
+ }
+ const target=Math.max(0,lo-1);
+ if(target===x.index)return;
+ const cursor=x.osmd.cursor;
+ if(x.index<0||target<x.index){cursor.reset();x.index=0}
+ const it=iteratorOf(cursor);
+ while(x.index<target&&!it.EndReached){it.moveToNext();x.index++}
+ cursor.show();
+ $('consortXmlPosition').textContent='Compás '+x.timeline[target].measure;
+ if(follow.checked&&state.audio)moveToCursor();
+}
 function frame(){raf=0;if(!xmlState||player.paused)return;try{sync()}catch(e){status('No se pudo seguir la partitura: '+e.message);$('consortXmlFollow').checked=false;return}raf=requestAnimationFrame(frame)}
 function update(){if(!xmlState)return;try{sync()}catch(e){status('No se pudo seguir la partitura: '+e.message);$('consortXmlFollow').checked=false}}
 for(const event of ['timeupdate','seeked','loadedmetadata','pause','ratechange'])player.addEventListener(event,update);
 player.addEventListener('play',()=>{if(!raf&&xmlState)raf=requestAnimationFrame(frame)});
 const oldChoose=chooseScore;
-chooseScore=async function(r,selection=studySelection){
+chooseScore=async function(r,selection=studySelection,voiceOverride){
  if(!isXML(r))return oldChoose(r,selection);
  const selectedFile=state.piece;
- const voice=folderRole(rec(r.parent))||(selectedFile?role(consortRecordVoice(selectedFile)):'');
+ const voice=voiceOverride??(folderRole(rec(r.parent))||(selectedFile?role(consortRecordVoice(selectedFile)):''));
  const request=++studyScoreRequest;resetScore();const token=generation;
- $('tabView').hidden=true;view.hidden=false;panel.hidden=false;status('Cargando MusicXML…');
+ $('tabView').hidden=true;view.hidden=false;panel.hidden=false;$('consortXmlVoiceControl').hidden=true;follow.checked=true;status('Cargando MusicXML…');
  $('scoreName').textContent=r.name;view.textContent='Preparando partitura digital…';
- try{const [{source,ready,section},api]=await Promise.all([xmlText(r,voice),loadRenderer()]);
+ try{const [{source,ready,section,voices},api]=await Promise.all([xmlText(r,voice),loadRenderer()]);
  if(token!==generation||selection!==studySelection||request!==studyScoreRequest)return;
  view.replaceChildren();const host=document.createElement('div');host.className='consort-xml-paper';view.classList.add('consort-xml-notation');view.append(host);
  // Declaring the white page tells the renderer to layer its cursor above it.
@@ -274,9 +397,16 @@ chooseScore=async function(r,selection=studySelection){
   cursorsOptions:[{type:1,color:'#1664e8',alpha:1,follow:false}]
  });
  await loadStudyScore(osmd,source);if(token!==generation||selection!==studySelection||request!==studyScoreRequest){osmd.clear();return}
- osmd.render();const timeline=buildTimeline(osmd);state.score=ready;state.marks=[];renderMarks();xmlState={osmd,timeline,record:ready,section,index:-1,key:null};for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=true;$('pageLabel').textContent='MusicXML';readAlignment();listen.disabled=false;chooseMusicXml.hidden=true;
+ const startZoom=preferredZoom??(voices.length&&!section?0.85:1);
+ osmd.Zoom=startZoom;
+ zoom.value=Math.round(startZoom*100)+'%';
+ osmd.render();
+ voiceSelect.replaceChildren(new Option('Partitura completa',''),...voices.map(name=>new Option('Guitarra '+name,name)));
+ voiceSelect.value=section||'';
+ $('consortXmlVoiceControl').hidden=!voices.length;
+ const timeline=buildTimeline(osmd);state.score=ready;state.marks=[];renderMarks();xmlState={osmd,timeline,record:ready,section,index:-1,key:null};for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=true;$('pageLabel').textContent='MusicXML';readAlignment();listen.disabled=false;chooseMusicXml.hidden=true;
  if(section)$('scoreName').textContent='Guitarra '+section+' · Transcripción MusicXML';
- status(state.audio?'El cursor sigue el audio seleccionado. También puedes escuchar el audio generado desde este MusicXML.':'Pulsa Escuchar MusicXML para seguir esta partitura.');update();if(!player.paused&&!raf)raf=requestAnimationFrame(frame);
+ status(state.audio?'El cursor sigue el audio seleccionado. También puedes escuchar el audio generado desde este MusicXML.':voices.length&&!section?'Elige una voz para ver solo su partitura.':'Pulsa Escuchar MusicXML para seguir esta partitura.');update();if(!player.paused&&!raf)raf=requestAnimationFrame(frame);
  }catch(e){if(token===generation&&selection===studySelection){view.textContent='No se pudo mostrar MusicXML: '+e.message;status('Puedes seleccionar un PDF y seguir utilizando las marcas manuales.')}throw e}
 };
 const oldOpen=openLinkedPiece;
