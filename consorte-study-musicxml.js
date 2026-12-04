@@ -71,8 +71,29 @@ async function xmlText(record){
  // Some OMR exports write zero-length rests that VexFlow cannot draw.
  const emptyRests=[...document.querySelectorAll('note')].filter(note=>note.querySelector('rest')&&note.querySelector('duration')?.textContent.trim()==='0');
  for(const rest of emptyRests)rest.remove();
- if(emptyRests.length)source=new XMLSerializer().serializeToString(document);
+ // First/second endings without any backward repeat can make the iterator
+ // replay the same passage many times. Read those incomplete repeats linearly.
+ const forward=document.querySelector('repeat[direction="forward"]');
+ const incompleteRepeats=forward&&!document.querySelector('repeat[direction="backward"]')&&document.querySelector('ending');
+ if(incompleteRepeats)for(const mark of document.querySelectorAll('barline > repeat, barline > ending'))mark.remove();
+ if(emptyRests.length||incompleteRepeats)source=new XMLSerializer().serializeToString(document);
  return {source,ready};
+}
+async function loadStudyScore(osmd,source){
+ try{
+  await osmd.load(source);
+ }catch(error){
+  if(!String(error).includes('The provided duration is not valid: u'))throw error;
+  const document=new DOMParser().parseFromString(source,'application/xml');
+  const rests=[...document.querySelectorAll('note')].filter(note=>note.querySelector('rest[measure="yes"]')&&!note.querySelector('type'));
+  if(!rests.length)throw error;
+  for(const rest of rests){
+   const type=document.createElement('type');
+   type.textContent='whole';
+   rest.append(type);
+  }
+  await osmd.load(new XMLSerializer().serializeToString(document));
+ }
 }
 function iteratorOf(c){return c.Iterator||c.iterator}
 function fraction(x){return Number(x?.RealValue)}
@@ -191,7 +212,7 @@ chooseScore=async function(r,selection=studySelection){
  if(token!==generation||selection!==studySelection||request!==studyScoreRequest)return;
  view.replaceChildren();const host=document.createElement('div');host.style.cssText='position:relative;width:100%;background:white';view.append(host);
  const osmd=new api.OpenSheetMusicDisplay(host,{autoResize:true,backend:'svg',drawTitle:true,followCursor:false,cursorsOptions:[{type:0,color:'#3975df',alpha:0.28,follow:false}]});
- await osmd.load(source);if(token!==generation||selection!==studySelection||request!==studyScoreRequest){osmd.clear();return}
+ await loadStudyScore(osmd,source);if(token!==generation||selection!==studySelection||request!==studyScoreRequest){osmd.clear();return}
  osmd.render();const timeline=buildTimeline(osmd);state.score=ready;state.marks=[];renderMarks();xmlState={osmd,timeline,record:ready,index:-1,key:null};for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=true;$('pageLabel').textContent='MusicXML';readAlignment();status('El cursor sigue el reloj del audio. Usa el mismo arreglo y tempo; ajusta el desfase o la escala si hace falta.');if(!state.audio)status('Partitura cargada. Selecciona el audio correspondiente para sincronizar.');update();if(!player.paused&&!raf)raf=requestAnimationFrame(frame);
  }catch(e){if(token===generation&&selection===studySelection){view.textContent='No se pudo mostrar MusicXML: '+e.message;status('Puedes seleccionar un PDF y seguir utilizando las marcas manuales.')}throw e}
 };
