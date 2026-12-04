@@ -212,7 +212,11 @@ chooseScore=async function(r,selection=studySelection){
  try{const [{source,ready},api]=await Promise.all([xmlText(r),loadRenderer()]);
  if(token!==generation||selection!==studySelection||request!==studyScoreRequest)return;
  view.replaceChildren();const host=document.createElement('div');host.className='consort-xml-paper';view.classList.add('consort-xml-notation');view.append(host);
- const osmd=new api.OpenSheetMusicDisplay(host,{autoResize:true,backend:'svg',drawTitle:true,followCursor:false,cursorsOptions:[{type:0,color:'#3975df',alpha:0.28,follow:false}]});
+ // Declaring the white page tells the renderer to layer its cursor above it.
+ const osmd=new api.OpenSheetMusicDisplay(host,{
+  autoResize:true,backend:'svg',drawTitle:true,followCursor:false,pageBackgroundColor:'#ffffff',
+  cursorsOptions:[{type:1,color:'#1664e8',alpha:1,follow:false}]
+ });
  await loadStudyScore(osmd,source);if(token!==generation||selection!==studySelection||request!==studyScoreRequest){osmd.clear();return}
  osmd.render();const timeline=buildTimeline(osmd);state.score=ready;state.marks=[];renderMarks();xmlState={osmd,timeline,record:ready,index:-1,key:null};for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=true;$('pageLabel').textContent='MusicXML';readAlignment();listen.disabled=false;status('Pulsa Escuchar MusicXML para seguir esta partitura.');update();if(!player.paused&&!raf)raf=requestAnimationFrame(frame);
  }catch(e){if(token===generation&&selection===studySelection){view.textContent='No se pudo mostrar MusicXML: '+e.message;status('Puedes seleccionar un PDF y seguir utilizando las marcas manuales.')}throw e}
