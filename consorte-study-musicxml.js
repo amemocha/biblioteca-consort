@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim();
 const roles=[['segunda melodia','Segunda melodía'],['contramelodia','Contramelodía'],['melodia','Melodía'],['acompanamiento','Acompañamiento'],['contrabajo','Contrabajo'],['soprano','Soprano'],['alto','Alto'],['tenor','Tenor'],['bajo','Bajo'],['ritmo','Ritmo'],['general','General']];
 function role(s){const v=norm(s);return roles.find(([k])=>new RegExp('\\b'+k+'\\b').test(v))?.[1]||''}
-function folderRole(f){const v=norm(f?.name).replace(/^guitarra\s+/,'');return roles.find(([k])=>k===v)?.[1]||''}
+function folderRole(f){const v=norm(f?.name).replace(/^\d+[. )]+/,'').replace(/^(guitarra|voz)\s+/,'');return roles.find(([k])=>k===v)?.[1]||''}
 const isXML=r=>/\.(musicxml|mxl|xml)$/i.test(r?.name||'');
 const isScore=r=>isXML(r)||['pdf','image'].includes(r?.kind)&&!/tablatura|\btab\b/i.test(r.name||'');
 const isMedia=r=>r?.type==='file'&&(isScore(r)||r.kind==='audio');
@@ -21,13 +21,12 @@ control.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:8px;ma
 $('studyPieceName').after(control);
 const panel=document.createElement('section');
 panel.id='consortXmlSync';
-panel.style.cssText='padding:10px;margin:8px 0;border:1px solid #dce5ef;border-radius:10px;background:var(--card,#fff)';
 panel.hidden=true;
-panel.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><strong>Partitura sincronizada</strong><span id="consortXmlPosition" aria-live="off">—</span><label><input id="consortXmlFollow" type="checkbox" checked> Seguir partitura</label></div><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px"><label>Desfase (s) <input id="consortXmlOffset" type="number" step="0.05" value="0" style="width:84px"></label><label>Escala temporal <input id="consortXmlScale" type="number" step="0.001" min="0.25" max="4" value="1" style="width:84px"></label><button type="button" id="consortXmlAlign">Alinear posición actual</button><button type="button" id="consortXmlReset">Restablecer</button><button type="button" id="consortXmlListen">Escuchar MusicXML</button></div><p id="consortXmlStatus" class="small" style="margin:5px 0"></p>';
+panel.innerHTML='<div class="consort-xml-toolbar"><button type="button" class="primary" id="consortXmlListen" disabled>Escuchar MusicXML</button><strong>Partitura sincronizada</strong><span id="consortXmlPosition" aria-live="off">—</span><label><input id="consortXmlFollow" type="checkbox" checked> Seguir partitura</label></div><details class="consort-xml-adjust"><summary>Ajustar sincronización</summary><div class="consort-xml-toolbar"><label>Desfase (s) <input id="consortXmlOffset" type="number" step="0.05" value="0" style="width:84px"></label><label>Escala temporal <input id="consortXmlScale" type="number" step="0.001" min="0.25" max="4" value="1" style="width:84px"></label><button type="button" id="consortXmlAlign">Alinear posición actual</button><button type="button" id="consortXmlReset">Restablecer</button></div></details><p id="consortXmlStatus" class="small" role="status"></p>';
 view.before(panel);
 let folderContext=null, xmlState=null, generation=0, loader=null, raf=0;
 const status=t=>$('consortXmlStatus').textContent=t;
-function stopXML(){generation++;cancelAnimationFrame(raf);raf=0;if(xmlState){try{xmlState.osmd.clear()}catch{}xmlState=null}panel.hidden=true;for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=false}
+function stopXML(){generation++;cancelAnimationFrame(raf);raf=0;if(xmlState){try{xmlState.osmd.clear()}catch{}xmlState=null}panel.hidden=true;view.classList.remove('consort-xml-notation');$('consortXmlListen').disabled=true;for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=false}
 const originalReset=resetScore;
 resetScore=function(){
  if(String(state.audio?.id||'').startsWith('xml_generated_')){
@@ -173,13 +172,14 @@ async function renderStudyAudio(points,isCurrent){
 }
 
 const listen=$('consortXmlListen');
-listen.onclick=async()=>{
+async function playStudyScore(){
  const score=xmlState;
  if(!score||listen.disabled)return;
  const selection=studySelection,audioRequest=studyAudioRequest;
- const current=()=>score===xmlState&&selection===studySelection&&audioRequest===studyAudioRequest;
+ const visible=()=>score===xmlState&&selection===studySelection&&$('study').classList.contains('active');
+ const current=()=>visible()&&audioRequest===studyAudioRequest;
  const id='xml_generated_'+score.record.id;
- if(state.audio?.id===id){await player.play().catch(()=>status('Pulsa ▶ en el reproductor.'));return}
+ if(state.audio?.id===id){await player.play().catch(()=>status('Pulsa Reproducir en el reproductor.'));return}
  listen.disabled=true;
  status('Generando audio desde la partitura…');
  try{
@@ -187,16 +187,17 @@ listen.onclick=async()=>{
   if(!blob||!current())return;
   // Temporary audio belongs to this view. Use the existing player and its clock.
   await chooseAudio({id,blob,name:'Audio generado · '+score.record.name,kind:'audio'},selection);
-  if(xmlState!==score||state.audio?.id!==id)return;
+  if(!visible()||state.audio?.id!==id)return;
   $('consortXmlOffset').value=0;
   $('consortXmlScale').value=1;
   $('consortXmlFollow').checked=true;
   saveAlignment();
   status('Audio generado desde este MusicXML.');
-  await player.play().catch(()=>status('Audio listo. Pulsa ▶ en el reproductor.'));
+  await player.play().catch(()=>status('Audio listo. Pulsa Escuchar MusicXML para reproducir.'));
  }catch(error){if(xmlState===score)status('No se pudo generar audio: '+error.message)}
- finally{listen.disabled=false}
-};
+ finally{if(xmlState===score)listen.disabled=false}
+}
+listen.onclick=playStudyScore;
 function sync(){const x=xmlState;if(!x||state.score?.id!==x.record.id)return;if(x.key!==audioKey())readAlignment();if(!$('consortXmlFollow').checked)return;const {offset,scale}=values(),t=(player.currentTime-offset)/scale;let lo=0,hi=x.timeline.length;while(lo<hi){const m=(lo+hi)>>1;if(x.timeline[m].time<=t+0.015)lo=m+1;else hi=m}const target=Math.max(0,lo-1);if(target===x.index)return;const c=x.osmd.cursor;if(x.index<0||target<x.index){c.reset();x.index=0}const it=iteratorOf(c);while(x.index<target&&!it.EndReached){it.moveToNext();x.index++}c.update();c.show();$('consortXmlPosition').textContent='Compás '+x.timeline[target].measure;const el=c.cursorElement;if(el&&document.getElementById('study')?.classList.contains('active')){const rect=el.getBoundingClientRect(),vr=view.getBoundingClientRect();if(rect.top<Math.max(0,vr.top)||rect.bottom>Math.min(innerHeight,vr.bottom))el.scrollIntoView({block:'center',inline:'nearest',behavior:'auto'})}}
 function frame(){raf=0;if(!xmlState||player.paused)return;try{sync()}catch(e){status('No se pudo seguir la partitura: '+e.message);$('consortXmlFollow').checked=false;return}raf=requestAnimationFrame(frame)}
 function update(){if(!xmlState)return;try{sync()}catch(e){status('No se pudo seguir la partitura: '+e.message);$('consortXmlFollow').checked=false}}
@@ -210,10 +211,10 @@ chooseScore=async function(r,selection=studySelection){
  $('scoreName').textContent=r.name;view.textContent='Preparando partitura digital…';
  try{const [{source,ready},api]=await Promise.all([xmlText(r),loadRenderer()]);
  if(token!==generation||selection!==studySelection||request!==studyScoreRequest)return;
- view.replaceChildren();const host=document.createElement('div');host.style.cssText='position:relative;width:100%;background:white';view.append(host);
+ view.replaceChildren();const host=document.createElement('div');host.className='consort-xml-paper';view.classList.add('consort-xml-notation');view.append(host);
  const osmd=new api.OpenSheetMusicDisplay(host,{autoResize:true,backend:'svg',drawTitle:true,followCursor:false,cursorsOptions:[{type:0,color:'#3975df',alpha:0.28,follow:false}]});
  await loadStudyScore(osmd,source);if(token!==generation||selection!==studySelection||request!==studyScoreRequest){osmd.clear();return}
- osmd.render();const timeline=buildTimeline(osmd);state.score=ready;state.marks=[];renderMarks();xmlState={osmd,timeline,record:ready,index:-1,key:null};for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=true;$('pageLabel').textContent='MusicXML';readAlignment();status('El cursor sigue el reloj del audio. Usa el mismo arreglo y tempo; ajusta el desfase o la escala si hace falta.');if(!state.audio)status('Partitura cargada. Selecciona el audio correspondiente para sincronizar.');update();if(!player.paused&&!raf)raf=requestAnimationFrame(frame);
+ osmd.render();const timeline=buildTimeline(osmd);state.score=ready;state.marks=[];renderMarks();xmlState={osmd,timeline,record:ready,index:-1,key:null};for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=true;$('pageLabel').textContent='MusicXML';readAlignment();listen.disabled=false;status('Pulsa Escuchar MusicXML para seguir esta partitura.');update();if(!player.paused&&!raf)raf=requestAnimationFrame(frame);
  }catch(e){if(token===generation&&selection===studySelection){view.textContent='No se pudo mostrar MusicXML: '+e.message;status('Puedes seleccionar un PDF y seguir utilizando las marcas manuales.')}throw e}
 };
 const oldOpen=openLinkedPiece;
@@ -228,26 +229,40 @@ openLinkedPiece=async function(r){
  const next={...r};
  // La función original conserva las asociaciones explícitas; usar candidatos únicos locales.
  if(!explicitAudio&&audios.length===1)next.audioId=audios[0].id;
- await oldOpen(next);
- if(state.piece?.id!==r.id)return;
+ const opening=oldOpen(next);
  const selection=studySelection;
+ await opening;
+ if(selection!==studySelection||state.piece?.id!==r.id)return;
  if(!explicitAudio&&audios.length===1&&state.audio?.id!==audios[0].id&&r.kind!=='audio')await chooseAudio(audios[0],selection).catch(e=>{ $('audioName').textContent=e.message });
  const xml=isXML(r)?r:scores.length===1?scores[0]:null;
  if(xml&&state.score?.id!==xml.id)await chooseScore(xml,selection).catch(()=>{});
  if(selection!==studySelection)return;
  folderContext=currentFolder?.id||null;drawVoices();
+ return selection;
 };
+async function openVoice(folder,record=anchor(folder.id)){
+ if(!record)return;
+ const selection=await openLinkedPiece(record);
+ if(!folderRole(folder)||selection!==studySelection||!$('study').classList.contains('active'))return;
+ if(xmlState?.record.parent===folder.id){
+  await playStudyScore();
+ }else if(!media(folder.id).some(isXML)){
+  const message=document.createElement('small');
+  message.textContent='Esta voz todavía no tiene una partitura MusicXML.';
+  control.append(message);
+ }
+}
 window.consorteStudyRecord=r=>openLinkedPiece(r);
 function goLibrary(id){state.folder=id??null;nav('library');renderLibrary()}
 function drawVoices(){
  control.replaceChildren();const folder=rec(folderContext);if(!folder)return;
  const parent=folderRole(folder)?rec(folder.parent):folder;const options=parent?voiceFolders(parent.id).filter(f=>anchor(f.id)):[];
- if(options.length){const title=document.createElement('strong');title.textContent=parent.name+' · Voz';const select=document.createElement('select');select.setAttribute('aria-label','Voz para estudiar');if(anchor(parent.id))select.add(new Option('General / archivos de canción',parent.id));for(const f of options)select.add(new Option(f.name,f.id));select.value=folder.id;select.onchange=()=>{const a=anchor(select.value);if(a)openLinkedPiece(a).catch(e=>alert(e.message))};control.append(title,select)}
+ if(options.length){const title=document.createElement('strong');title.textContent=parent.name+' · Voz';const select=document.createElement('select');select.setAttribute('aria-label','Voz para estudiar');if(anchor(parent.id))select.add(new Option('General / archivos de canción',parent.id));for(const f of options)select.add(new Option(f.name,f.id));select.value=folder.id;select.onchange=()=>{const folder=rec(select.value);if(folder)openVoice(folder).catch(e=>alert(e.message))};control.append(title,select)}
  control.append(createButton('Ver archivos de la canción',()=>goLibrary(parent?.id||folder.id)));if(parent&&parent.id!==folder.id)control.append(createButton('Archivos de esta voz',()=>goLibrary(folder.id)));
 }
 const oldOpenRecord=openRecord;
 openRecord=async function(r){
- if(r?.type==='folder'&&!r.virtual){const subs=voiceFolders(r.id).filter(f=>anchor(f.id));const a=anchor(r.id);const chosen=folderRole(r)&&a?a:subs.length?(a||anchor((subs.find(f=>folderRole(f)==='General')||subs[0]).id)):null;if(chosen){consortePushNavigation(consorteCurrentPage(),r.id);state.folder=r.id;return openLinkedPiece(chosen)}}
+ if(r?.type==='folder'&&!r.virtual){const subs=voiceFolders(r.id).filter(f=>anchor(f.id));const a=anchor(r.id);const chosen=folderRole(r)&&a?a:subs.length?(a||anchor((subs.find(f=>folderRole(f)==='General')||subs[0]).id)):null;if(chosen){consortePushNavigation(consorteCurrentPage(),r.id);state.folder=r.id;return openVoice(r,chosen)}}
  return oldOpenRecord(r)
 };
 const oldRender=renderLibrary;
