@@ -3153,7 +3153,7 @@ updateConsorteUndoButton();
 'use strict';
 const $=id=>document.getElementById(id),KEY='consorte_agenda_v1';
 const dayString=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-const today=dayString(new Date());let selected=today,month=new Date();month.setDate(1),editEvent=null,editNote=null;
+const today=dayString(new Date());let selected=today,month=new Date(),editEvent=null,editNote=null;month.setDate(1);
 let data;try{data=JSON.parse(localStorage.getItem(KEY)||'null')}catch{};if(!data||!Array.isArray(data.events)||!Array.isArray(data.notes))data={events:[],notes:[]};
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){alert('No se pudo guardar la agenda: '+e.message)}render()};
@@ -3894,7 +3894,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 (function(){
 const re=/[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u200D\u20E3]/gu;
-function clean(root){if(!root)return;const visit=n=>{if(n.nodeType!==3||!n.parentElement||n.parentElement.closest('script,style,textarea,pre,code,[contenteditable=true],.itemname'))return;const old=n.nodeValue,v=old.replace(re,'');if(v!==old){if(!v.trim()&&n.parentElement.tagName==='BUTTON')n.nodeValue=n.parentElement.getAttribute('aria-label')||n.parentElement.title||'Opciones';else n.nodeValue=v}};if(root.nodeType===3)visit(root);else if(root.nodeType===1){if(root.closest('script,style,textarea,pre,code'))return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode())visit(n)}}
+function clean(root){if(!root)return;const visit=n=>{if(n.nodeType!==3||!n.parentElement||n.parentElement.closest('script,style,textarea,pre,code,[contenteditable=true],.itemname'))return;const old=n.nodeValue,v=old.replace(re,'');if(v!==old){const fallback=(n.parentElement.getAttribute('aria-label')||n.parentElement.title||'').replace(re,'').trim()||'Opciones';const next=!v.trim()&&n.parentElement.tagName==='BUTTON'?fallback:v;if(next!==old)n.nodeValue=next}};if(root.nodeType===3)visit(root);else if(root.nodeType===1){if(root.closest('script,style,textarea,pre,code'))return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode())visit(n)}}
 clean(document.body);new MutationObserver(records=>{for(const r of records){if(r.type==='characterData')clean(r.target);else for(const n of r.addedNodes)clean(n)}}).observe(document.body,{subtree:true,childList:true,characterData:true});
 })();
 </script><style id="consort-session-screen">
