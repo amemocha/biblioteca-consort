@@ -107,7 +107,7 @@ body:has(#consorteEditDock.active) #resizeHandle{z-index:11999!important;bottom:
 .folder-circle{background:#eee6ff!important;border-color:#d5c4f6!important;box-shadow:inset 0 0 0 2px #f8f5ff!important}
 .folder-circle::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='24' viewBox='0 0 28 24'%3E%3Cpath d='M3 6V4.5Q3 3 4.5 3H11l3 3h9.5Q25 6 25 7.5v12Q25 21 23.5 21h-19Q3 21 3 19.5Z' fill='%237a3ec2' stroke='%235b2da2' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E")!important}
 </style>
-<link rel="stylesheet" href="./consorte-audio-sincronizado.css?v=20261122c">
+<link rel="stylesheet" href="./consorte-audio-sincronizado.css?v=20261205">
 <style id="consort-unified-score-tab-viewer">
 /* Mismo visor para partituras y tablaturas. */
 #tabDisplay.scoreview{height:min(69vh,730px);margin:0;padding:12px;text-align:center}
@@ -3376,7 +3376,7 @@ function apply(value){if(!/^#[0-9a-fA-F]{6}$/.test(value))return;document.docume
 function init(){let saved;try{saved=localStorage.getItem(key)}catch(e){}apply(saved||'#7e3fb5');controls.forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('input',e=>apply(e.target.value))})}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
-</script><script defer src="./consorte-audio-sincronizado.js?v=20261122c"></script>
+</script><script defer src="./consorte-audio-sincronizado.js?v=20261205"></script>
 <!-- El editor de audio se encuentra exclusivamente en Consort Studio. -->
 <style id="consorteMusicFolderIconStyle">
 #library .item.folder-item .consorte-music-folder-icon{object-fit:contain!important;background:transparent!important;border-radius:10px!important;padding:0!important;box-shadow:none!important}
@@ -3525,13 +3525,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 #consorte-audio-editor{background:#F7FAFF!important;color:#172B46!important;border-color:#D8E4F3!important}
 #consorte-audio-editor .ce-mark{background:#FFFFFF!important}
 #consorte-audio-editor button.ce-danger{color:#A0263B!important;border-color:#D9A8B1!important}
-#study>.cp-top-audio{background:#FFFFFF!important;border-color:#DCE5EF!important}
-#study .consorte-player-plus{background:#172B46!important;color:#FFFFFF!important;border-color:#284563!important}
-#study .consorte-player-plus button{background:#FFFFFF18!important;color:#FFFFFF!important;border-color:#FFFFFF38!important}
-#study .consorte-player-plus .cp-play{background:#2563EB!important;color:#FFFFFF!important;border-color:#3B82F6!important}
-#study .cp-disc{background:#2563EB!important;color:#FFFFFF!important}
-#study .cp-meter-card{background:#F8FBFF!important;border-color:#DAE5F2!important}
-#study .cp-meter-card h2{color:#172B46!important}
 .agenda-week span,.agenda-days,.agenda-day{border-color:#DCE6F1!important}
 .agenda-days,.agenda-day{background:#FFFFFF!important}
 .agenda-day:hover{background:#EEF5FF!important}
@@ -3862,35 +3855,17 @@ body:has(#study.active) .content{max-width:none!important;padding-inline:12px}
 #study .tabview{margin:2px 0 0;padding:3px}
 #study .scorepane .flex{gap:5px}
 #study .scorepane button{font-size:12px!important;padding:6px 8px!important}
-#study .scorepane .cp-top-audio{width:100%;max-width:none;position:static!important;margin:4px 0 6px!important;padding:0!important;box-shadow:none!important;background:transparent!important;border:0!important}
-#study .scorepane .cp-top-audio>h2,#study .scorepane .cp-hero,#study .scorepane .cp-top-audio>.small{display:none}
-#study .scorepane .consorte-player-plus{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:5px;margin:0!important;padding:5px 8px!important;border-radius:9px!important}
-#study .scorepane .cp-transport,#study .scorepane .cp-timeline{margin:0!important;gap:5px}
-#study .scorepane .cp-play{width:35px!important;height:35px!important;font-size:15px!important;min-height:35px!important}
-#study .scorepane .cp-transport button{min-height:32px;padding:4px 6px!important}
-#study .scorepane .cp-timeline input{min-width:30px;width:100%}
-#study .scorepane .cp-extra{grid-column:1/-1;min-width:0}
-#study .scorepane .cp-extra:not([open]),#study .scorepane .cp-extra summary{display:none}
-#study .scorepane .cp-top-audio>.flex,#study .scorepane .cp-top-audio>.cp-meter-card{display:none}
-#study .scorepane .cp-top-audio.consort-audio-expanded>.flex{display:flex}
-#study .scorepane .cp-top-audio.consort-audio-expanded>.cp-meter-card{display:block}
-#study .scorepane .cp-top-audio.consort-audio-expanded>.small{display:block}
 #study .scorepane:fullscreen,#study .scorepane.consort-fullscreen-fallback{position:fixed;inset:0;z-index:2147483000;width:100vw;height:100dvh;background:var(--paper);display:flex;flex-direction:column;overflow:auto}
 #study .scorepane:fullscreen #scoreview,#study .scorepane.consort-fullscreen-fallback #scoreview,#study .scorepane:fullscreen #tabDisplay,#study .scorepane.consort-fullscreen-fallback #tabDisplay{height:calc(100dvh - 145px)!important;min-height:140px}
 #study .scorepane:fullscreen .consort-score-heading,#study .scorepane.consort-fullscreen-fallback .consort-score-heading{display:none}
 html:not([data-consort-role="admin"]) :is(#addMark,#clearMarks){display:none!important}
-@media(max-width:850px){body:has(#study.active) .content{padding-inline:3px!important}#study>h1{font-size:19px;margin:2px 6px}#study>#studyPieceName{font-size:15px;margin:3px 6px!important}#study>.sub{display:none}#study .scorepane{padding:3px!important}#study #scoreview,#study #tabDisplay{height:calc(100dvh - 200px)!important;min-height:240px}#study .scorepane .consorte-player-plus{padding:4px!important;gap:3px}#study .scorepane .cp-transport{gap:2px}#study .scorepane .cp-transport button{padding:3px!important;font-size:10px!important}#study .scorepane .cp-timeline{gap:3px;font-size:10px}}
+@media(max-width:850px){body:has(#study.active) .content{padding-inline:3px!important}#study>h1{font-size:19px;margin:2px 6px}#study>#studyPieceName{font-size:15px;margin:3px 6px!important}#study>.sub{display:none}#study .scorepane{padding:3px!important}#study #scoreview,#study #tabDisplay{height:calc(100dvh - 200px)!important;min-height:240px}}
 </style><script>
 (function(){
-function compact(){const mount=document.getElementById('consortCompactAudioMount'),card=document.querySelector('#study .stickyAudio'),ui=document.getElementById('consorte-player-plus');if(!mount||!card||!ui)return;
-mount.append(card);card.classList.add('cp-top-audio');if(ui.querySelector('#consortAudioMore'))return;
-const extra=document.createElement('details');extra.className='cp-extra';const label=document.createElement('summary');label.textContent='Ajustes';extra.append(label);
-for(const row of [...ui.querySelectorAll('.cp-row')])extra.append(row);
-const more=document.createElement('button');more.type='button';more.id='consortAudioMore';more.textContent='⋯';more.setAttribute('aria-label','Ajustes de audio y metrónomo');more.setAttribute('aria-expanded','false');more.onclick=()=>{const open=!extra.open;extra.open=open;card.classList.toggle('consort-audio-expanded',open);more.setAttribute('aria-expanded',String(open))};ui.append(more,extra);
-const speed=document.getElementById('speed'),readout=document.getElementById('speedText');if(speed&&readout){const speedRow=document.createElement('div');speedRow.className='cp-row';const label=document.createElement('label');label.textContent='Velocidad ';speedRow.append(label,speed,readout);extra.append(speedRow)}
-const tab=document.getElementById('tabView');const switchView=()=>{document.getElementById('consort-score-fullscreen-area').style.display=tab.hidden?'':'none'};new MutationObserver(switchView).observe(tab,{attributes:true,attributeFilter:['hidden']});switchView();
-}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',compact);else compact();setTimeout(compact,300);
+const tab=document.getElementById('tabView'),area=document.getElementById('consort-score-fullscreen-area');
+const switchView=()=>{area.style.display=tab.hidden?'':'none'};
+new MutationObserver(switchView).observe(tab,{attributes:true,attributeFilter:['hidden']});
+switchView();
 })();
 (function(){
 const re=/[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u200D\u20E3]/gu;
