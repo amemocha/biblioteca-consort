@@ -1809,8 +1809,6 @@ $x('consorteZipFile').onchange=async event=>{
   const allowed=/\.(pdf|png|jpe?g|webp|mp3|wav|ogg|m4a|aac|musicxml|xml|mxl|txt)$/i;
   const entries=list.filter(x=>allowed.test(x.name));
   if(!entries.length)throw Error('No se encontraron partituras ni audios compatibles.');
-  if(!confirm('Se encontraron '+entries.length+' archivos. ¿Importarlos juntos en una carpeta por canción, sin separar audios y partituras?'))return;
-  beginUndoBatch('Importar ZIP');
   const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
   const voices=['Contrabajo','Soprano','Tenor','Alto','Bajo','General'];
   function voiceOf(name){
@@ -1840,26 +1838,91 @@ $x('consorteZipFile').onchange=async event=>{
    name=name.replace(/\s+/g,' ').trim();
    return name||'Sin clasificar';
   }
-  let existing=await allRecords();
-  const folderMap=new Map(existing.filter(r=>r.type==='folder'&&(r.parent??null)===null).map(r=>[normalize(r.name),r]));
-  // Duplicates are identified within the target song folder using name and file size.
+  const queued=entries.map(zfile=>{
+   const parts=zfile.name.split('/').filter(Boolean);
+   const name=parts.at(-1);
+   const voice=parts.length===4&&normalize(parts[0])==='villancicos'&&voiceOf(parts[2]);
+   const song=voice?parts[1]:songOf(parts,name);
+   const kind=getKind({name});
+   const musicxml=/\.(?:musicxml|mxl|xml)$/i.test(name);
+   return {zfile,parts,name,voice,song,kind,musicxml};
+  });
+  const keepFolders=queued.some(item=>item.voice);
+  const notice=keepFolders?'¿Importar los archivos en las carpetas de cada canción y voz?':
+   '¿Importarlos juntos en una carpeta por canción, sin separar audios y partituras?';
+  if(!confirm('Se encontraron '+entries.length+' archivos. '+notice))return;
+  const importOrder=item=>!item.voice?0:item.kind==='audio'?0:item.musicxml?1:2;
+  queued.sort((a,b)=>importOrder(a)-importOrder(b));
+  if(keepFolders){
+   zipStatus('Comprobando las carpetas de la biblioteca…');
+   const sync=await window.consorteOrchestraSync?.();
+   if(navigator.onLine&&(sync?.pull?.error||sync?.pull?.failed)){
+    throw Error('No se pudieron comprobar las carpetas compartidas. Sincroniza la biblioteca y vuelve a importar.');
+   }
+  }
+  const existing=await allRecords();
+  const folderKey=(parent,name)=>JSON.stringify([parent,normalize(name)]);
+  const folderMap=new Map(existing.filter(r=>r.type==='folder').map(r=>[folderKey(r.parent??null,r.name),r]));
+  async function getFolder(parent,name){
+   const key=folderKey(parent,name);
+   const present=folderMap.get(key);
+   if(present)return present;
+   const folder={id:uid(),parent,type:'folder',name:safeName(name),created:Date.now()};
+   await putRecord(folder);existing.push(folder);folderMap.set(key,folder);
+   return folder;
+  }
+  const audioByName=new Map(),scoreByName=new Map();
+  const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+  beginUndoBatch('Importar ZIP');
   let added=0,skipped=0,errors=[];
-  for(let i=0;i<entries.length;i++){
-   const zfile=entries[i],parts=zfile.name.split('/').filter(Boolean),name=parts.at(-1);
-   const song=songOf(parts,name),key=normalize(song);
+  for(let i=0;i<queued.length;i++){
+   const {zfile,parts,name,voice,song,kind,musicxml}=queued[i];
    try{
-    let folder=folderMap.get(key);
-    if(!folder){
-     folder={id:uid(),parent:null,type:'folder',name:safeName(song),created:Date.now()};
-     await putRecord(folder);existing.push(folder);folderMap.set(key,folder);
+    let folder;
+    if(voice){
+     const root=await getFolder(null,'Villancicos');
+     const songFolder=await getFolder(root.id,song);
+     folder=await getFolder(songFolder.id,voice);
+    }else{
+     folder=await getFolder(null,song);
     }
+    const siblings=existing.filter(r=>r.type==='file'&&r.parent===folder.id);
     const bytes=zfile._data?.uncompressedSize||0;
-    const duplicate=existing.some(r=>r.type==='file'&&r.parent===folder.id&&normalize(r.name)===normalize(name)&&(!bytes||!r.blob||r.blob.size===bytes));
-    if(duplicate){skipped++;continue}
-    const blob=new Blob([await zfile.async('arraybuffer')]);
-    const kind=getKind({name,type:blob.type});
-    const entry={id:uid(),parent:folder.id,type:'file',kind,name:safeName(name),instrument:voiceOf(name)||voiceOf(parts.join(' ')),song,blob,created:Date.now()};
+    if(!voice&&siblings.some(r=>normalize(r.name)===normalize(name)&&(!bytes||!r.blob||r.blob.size===bytes))){
+     skipped++;continue;
+    }
+    const data=await zfile.async('arraybuffer');
+    const blob=new Blob([data]);
+    const extension=name.slice(name.lastIndexOf('.')),stem=name.slice(0,-extension.length);
+    const key=JSON.stringify([folder.id,normalize(stem)]);
+    const hash=voice?await digest(data):null;
+    let outputName=safeName(name);
+    if(voice){
+     const fileNames=new Set(siblings.map(r=>normalize(r.name)));
+     let duplicate=siblings.find(r=>r.content_sha256===hash);
+     for(const sibling of siblings){
+      if(duplicate)break;
+      if(!(sibling.blob instanceof Blob)||sibling.cloudNeedsDownload||sibling.blob.size!==blob.size||
+         !sibling.name.toLowerCase().endsWith(extension.toLowerCase()))continue;
+      if(await digest(await sibling.blob.arrayBuffer())===hash)duplicate=sibling;
+     }
+     if(duplicate){
+      if(kind==='audio')audioByName.set(key,duplicate.id);
+      if(musicxml)scoreByName.set(key,duplicate.id);
+      skipped++;continue;
+     }
+     for(let version=2;fileNames.has(normalize(outputName));version++)outputName=safeName(stem+' ('+version+')'+extension);
+    }
+    const entry={id:uid(),parent:folder.id,type:'file',kind,name:outputName,
+     instrument:voice||voiceOf(name)||voiceOf(parts.join(' ')),song,blob,created:Date.now()};
+    if(voice){
+     entry.content_sha256=hash;
+     if(kind!=='audio'&&audioByName.has(key))entry.audioId=audioByName.get(key);
+     if((kind==='pdf'||kind==='image')&&scoreByName.has(key))entry.scoreId=scoreByName.get(key);
+    }
     await putRecord(entry);existing.push(entry);added++;
+    if(voice&&kind==='audio')audioByName.set(key,entry.id);
+    if(voice&&musicxml)scoreByName.set(key,entry.id);
    }catch(err){errors.push(name+': '+err.message)}
    if(i%8===0)zipStatus('Procesando '+(i+1)+' de '+entries.length+' · agregados '+added+' · omitidos '+skipped);
   }
