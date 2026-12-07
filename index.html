@@ -107,7 +107,7 @@ body:has(#consorteEditDock.active) #resizeHandle{z-index:11999!important;bottom:
 .folder-circle{background:#eee6ff!important;border-color:#d5c4f6!important;box-shadow:inset 0 0 0 2px #f8f5ff!important}
 .folder-circle::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='24' viewBox='0 0 28 24'%3E%3Cpath d='M3 6V4.5Q3 3 4.5 3H11l3 3h9.5Q25 6 25 7.5v12Q25 21 23.5 21h-19Q3 21 3 19.5Z' fill='%237a3ec2' stroke='%235b2da2' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E")!important}
 </style>
-<link rel="stylesheet" href="./consorte-audio-sincronizado.css?v=20261205">
+<link rel="stylesheet" href="./consorte-audio-sincronizado.css?v=20261207">
 <style id="consort-unified-score-tab-viewer">
 /* Mismo visor para partituras y tablaturas. */
 #tabDisplay.scoreview{height:min(69vh,730px);margin:0;padding:12px;text-align:center}
@@ -366,7 +366,7 @@ document.documentElement.dataset.consortRole=consortAccessRole();
   <div class="cg-now"><div class="cg-cover"><img src="./consorte-icon.svg" alt="" width="42" height="42"></div><div class="cg-current"><h2 id="cgTitle">Selecciona una canción</h2><p id="cgStatus" role="status" aria-live="polite">Elige un audio de la biblioteca.</p></div></div>
   <div class="cg-controls"><button id="cgShuffle" type="button" aria-pressed="false" title="Aleatorio">⤨</button><button id="cgPrev" type="button" title="Anterior" aria-label="Canción anterior">⏮</button><button id="cgPlay" type="button" class="cg-play" aria-label="Reproducir">▶</button><button id="cgNext" type="button" title="Siguiente" aria-label="Canción siguiente">⏭</button><button id="cgRepeat" type="button" aria-pressed="false" title="Repetir canción">↻</button></div>
   <div class="cg-progress"><span id="cgElapsed">0:00</span><input type="range" id="cgSeek" min="0" max="1000" value="0" aria-label="Posición de reproducción"><span id="cgDuration">0:00</span></div>
-  <div class="cg-options"><label>Velocidad <select id="cgSpeed"><option value=".5">0,5×</option><option value=".75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option></select></label><label>Volumen <input id="cgVolume" type="range" min="0" max="1" step=".05" value="1"></label><button id="cgStudy" type="button" disabled>Ver partitura</button></div>
+  <div class="cg-options"><label>Velocidad <select id="cgSpeed"><option value=".5">0,5×</option><option value=".75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option></select></label><label>Volumen <input id="cgVolume" type="range" min="0" max="1" step=".05" value="1"></label><button id="cgStudy" type="button" disabled>Ver partitura</button><a id="cgFloat" class="consort-float-link" hidden>Ventana flotante</a></div>
   <audio id="consortGeneralAudio" playsinline preload="metadata" hidden></audio>
   </section>
   <section class="cg-catalog" aria-label="Repertorio de audio">
@@ -626,27 +626,6 @@ $('organizeSongs').onclick=async()=>{
 };
 $('backToLibraryHome').onclick=()=>{consortePushNavigation(consorteCurrentPage(),null);state.folder=null;$('search').value='';renderLibrary();};
 $('backToParentFolder').onclick=()=>{consortePushNavigation(consorteCurrentPage(),rec(state.folder)?.parent||null);state.folder=rec(state.folder)?.parent||null;renderLibrary();};
-// Conteo de archivos por carpeta, incluyendo sus subcarpetas.
-function countFolderFiles(folderId, records=state.records){
- const children=new Map();
- for(const item of records){
-   const parent=item.parent??null;
-   if(!children.has(parent))children.set(parent,[]);
-   children.get(parent).push(item);
- }
- let count=0;
- const visited=new Set([folderId]),stack=[folderId];
- while(stack.length){
-   const id=stack.pop();
-   for(const item of children.get(id)||[]){
-     if(item.type==='file')count++;
-     else if(item.type==='folder'&&!visited.has(item.id)){
-       visited.add(item.id);stack.push(item.id);
-     }
-   }
- }
- return count;
-}
 let folderSelectMode=false;
 const selectedFolderIds=new Set(); // Carpetas, partituras, audios y otros archivos.
 // Los tamaños modifican únicamente la apariencia, no los archivos ni la estructura.
@@ -892,7 +871,7 @@ function renderLibrary(){
   const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=selectedFolderIds.has(r.id);
   checkbox.onchange=()=>{if(checkbox.checked)selectedFolderIds.add(r.id);else selectedFolderIds.delete(r.id);updateFolderSelectButtons()};
   picker.append(checkbox,document.createTextNode(r.type==='folder'?'Seleccionar carpeta':'Seleccionar archivo'));item.append(picker);
- }let top=document.createElement('div');top.className='itemtop';let art=document.createElement('img');art.className='art';art.alt='';art.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -5 74 74"><g fill="#3548c9">'+(r.type==='folder'?'<path d="M19 13L53 6V45H47V20L25 25V52H19Z"/><ellipse cx="14" cy="52" rx="11" ry="8" transform="rotate(-18 14 52)"/><ellipse cx="42" cy="45" rx="11" ry="8" transform="rotate(-18 42 45)"/>':'<path d="M27 7H34C34 22 57 20 54 39C51 27 40 27 34 22V49H27Z"/><ellipse cx="22" cy="49" rx="13" ry="9" transform="rotate(-18 22 49)"/>')+'</g></svg>');art.classList.add('consort-note-icon');top.append(art);let text=document.createElement('div');text.style.minWidth='0';let n=document.createElement('div');n.className='itemname';n.textContent=r.name;let sub=document.createElement('div');sub.className='small';sub.textContent=r.virtual?orphaned.length+' elementos recuperables; no se ha modificado su ubicación':r.type==='folder'?(()=>{const total=countFolderFiles(r.id);return total+' '+(total===1?'archivo':'archivos')+' (incluye subcarpetas)'})():[(r.song?' '+r.song:''),r.instrument||'',r.category||'',r.kind].filter(Boolean).join(' · '); text.append(n,sub);top.append(text);top.onclick=e=>{if(r.type==='folder')return;if(e.target.closest('button,input,label,select,summary,details'))return;
+ }let top=document.createElement('div');top.className='itemtop';let art=document.createElement('img');art.className='art';art.alt='';art.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -5 74 74"><g fill="#3548c9">'+(r.type==='folder'?'<path d="M19 13L53 6V45H47V20L25 25V52H19Z"/><ellipse cx="14" cy="52" rx="11" ry="8" transform="rotate(-18 14 52)"/><ellipse cx="42" cy="45" rx="11" ry="8" transform="rotate(-18 42 45)"/>':'<path d="M27 7H34C34 22 57 20 54 39C51 27 40 27 34 22V49H27Z"/><ellipse cx="22" cy="49" rx="13" ry="9" transform="rotate(-18 22 49)"/>')+'</g></svg>');art.classList.add('consort-note-icon');top.append(art);let text=document.createElement('div');text.style.minWidth='0';let n=document.createElement('div');n.className='itemname';n.textContent=r.name;text.append(n);if(r.type==='file'){const sub=document.createElement('div');sub.className='small';sub.textContent=[r.song,r.instrument,r.category,r.kind].filter(Boolean).join(' · ');text.append(sub);}top.append(text);top.onclick=e=>{if(r.type==='folder')return;if(e.target.closest('button,input,label,select,summary,details'))return;
  if(folderSelectMode){if(selectedFolderIds.has(r.id))selectedFolderIds.delete(r.id);else selectedFolderIds.add(r.id);updateFolderSelectButtons();renderLibrary();return}
  openRecord(r)};item.append(top);
  if(r.type==='folder'){
@@ -1478,14 +1457,15 @@ async function showPage(requested){
  }
 }
 $('scorePrev').onclick=()=>showPage(state.page-1);$('scoreNext').onclick=()=>showPage(state.page+1);$('openPDF').onclick=()=>{if(state.scoreUrl)window.open(state.scoreUrl,'_blank');else alert('Selecciona una partitura')};
-async function chooseAudio(r,selection=studySelection){
+async function chooseAudio(r,selection=studySelection,playbackBlob=null){
  const request=++studyAudioRequest;
  r=await window.consorteEnsureCloudFile?.(r)||r;
  if(selection!==studySelection||request!==studyAudioRequest)return;
  window.consorteLogSong?.(r);
  if(!(r.blob instanceof Blob))throw Error('Audio no disponible');
  $('player').pause();if(state.audioUrl)URL.revokeObjectURL(state.audioUrl);
- state.audio=r;state.audioUrl=URL.createObjectURL(r.blob);$('player').src=state.audioUrl;$('audioName').textContent=r.name;$('player').load();
+ window.consorteStudyAudioMix?.clear();
+ state.audio=r;state.audioUrl=URL.createObjectURL(playbackBlob||r.blob);$('player').src=state.audioUrl;$('audioName').textContent=r.name;$('player').load();
 }
 
 // Audio editor integration: expose only controlled library operations.
@@ -3473,7 +3453,7 @@ function apply(value){if(!/^#[0-9a-fA-F]{6}$/.test(value))return;document.docume
 function init(){let saved;try{saved=localStorage.getItem(key)}catch(e){}apply(saved||'#7e3fb5');controls.forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('input',e=>apply(e.target.value))})}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
-</script><script defer src="./consorte-audio-sincronizado.js?v=20261205"></script>
+</script><script defer src="./consorte-audio-sincronizado.js?v=20261207"></script>
 <!-- El editor de audio se encuentra exclusivamente en Consort Studio. -->
 <style id="consorteMusicFolderIconStyle">
 #library .item.folder-item .consorte-music-folder-icon{object-fit:contain!important;background:transparent!important;border-radius:10px!important;padding:0!important;box-shadow:none!important}
@@ -3657,10 +3637,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
 <script id="consort-general-player">
 (function(){
- const el=id=>document.getElementById(id),audio=el('consortGeneralAudio');
+ const el=id=>document.getElementById(id),audio=el('consortGeneralAudio'),studyPlayer=el('player');
  let currentId=null,url=null,loading=0,shuffle=false,repeat=false,list=[],pickerSelected=new Set(),isLoading=false;
  const widgetCommands=new Map([['consort-audio/toggle','cgPlay'],['consort-audio/previous','cgPrev'],['consort-audio/next','cgNext']]);
- let widgetPort=null,lastWidgetStatus='',lastWidgetElapsed=-1;
+ let widgetPort=null,lastWidgetStatus='',lastWidgetElapsed=-1,widgetPlayer=audio,canFloat=false;
  let fallbackIds=[],view='catalog',collection={favorites:[],playlists:[],queue:[]},playOrder=[],history=[],playlistEdit=null,playlistAddSong=null,pickerView='home',prefetchId=null;
  const key=()=>{try{const session=JSON.parse(localStorage.getItem('consorte_cloud_session_v1')||'null');return 'consort_manual_playlist_v1:'+ (session?.user?.id||'local')}catch{return 'consort_manual_playlist_v1:local'}};
  let activeKey=key();
@@ -3848,18 +3828,29 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
  function progress(){el('cgElapsed').textContent=time(audio.currentTime);el('cgDuration').textContent=time(audio.duration);el('cgSeek').value=audio.duration>0?Math.round(audio.currentTime/audio.duration*1000):0;publishWidgetPlayback()}
  audio.addEventListener('timeupdate',progress);audio.addEventListener('loadedmetadata',progress);audio.addEventListener('emptied',progress);
  audio.addEventListener('seeked',()=>publishWidgetPlayback(true));
- audio.addEventListener('play',()=>{el('player').pause();el('cgStatus').textContent='Reproduciendo';preloadNext();el('cgPlay').textContent='Ⅱ';el('cgPlay').setAttribute('aria-label','Pausar');draw()});
+ audio.addEventListener('play',()=>{widgetPlayer=audio;studyPlayer.pause();el('cgStatus').textContent='Reproduciendo';preloadNext();el('cgPlay').textContent='Ⅱ';el('cgPlay').setAttribute('aria-label','Pausar');draw()});
  audio.addEventListener('pause',()=>{el('cgPlay').textContent='▶';el('cgPlay').setAttribute('aria-label','Reproducir');draw()});
  audio.addEventListener('ended',()=>{publishWidgetPlayback(true);if(!repeat)step(1,false)});
  audio.addEventListener('error',()=>{if(audio.getAttribute('src'))el('cgStatus').textContent='El navegador no puede leer este audio. Comprueba el formato o vuelve a descargarlo.'});
- el('player').addEventListener('play',()=>audio.pause());
+ studyPlayer.addEventListener('play',()=>{widgetPlayer=studyPlayer;audio.pause();publishWidgetPlayback(true)});
+ for(const event of ['pause','seeked','loadedmetadata','emptied','ended'])studyPlayer.addEventListener(event,()=>publishWidgetPlayback(true));
+ studyPlayer.addEventListener('timeupdate',()=>publishWidgetPlayback());
  el('cgStudy').onclick=()=>{const r=state.records.find(x=>x.id===currentId);if(r)openLinkedPiece(r).catch(e=>{el('cgStatus').textContent=e.message})};
  function publishWidgetPlayback(force=false){
   if(!widgetPort)return;
-  const record=state.records.find(r=>r.id===currentId&&isAudio(r));
-  const duration=record&&Number.isFinite(audio.duration)?Math.ceil(audio.duration):0;
-  const elapsed=duration?Math.min(duration,Math.floor(audio.currentTime)):0;
-  const message={type:'consort-audio/state',title:record?title(record).slice(0,120):'',playing:!!record&&!audio.paused&&!audio.ended,duration};
+  const study=widgetPlayer===studyPlayer;
+  const record=study?state.audio:state.records.find(r=>r.id===currentId&&isAudio(r));
+  const duration=record&&Number.isFinite(widgetPlayer.duration)?Math.ceil(widgetPlayer.duration):0;
+  const elapsed=duration?Math.min(duration,Math.floor(widgetPlayer.currentTime)):0;
+  const name=record?(study?(state.piece?.song||state.piece?.name||record.name):title(record)):'';
+  const message={type:'consort-audio/state',title:name.slice(0,120),playing:!!record&&!widgetPlayer.paused&&!widgetPlayer.ended,duration,study};
+  const floatLink='intent://reproductor#Intent;scheme=consort;package=cl.consorte.biblioteca.mobile;end';
+  for(const [id,visible] of [['cgFloat',!study],['cpFloat',study]]){
+   const link=el(id);
+   if(!link)continue;
+   if(canFloat&&!link.hasAttribute('href'))link.href=floatLink;
+   link.hidden=!canFloat||!visible||!record;
+  }
   const status=JSON.stringify(message);
   if(status===lastWidgetStatus&&(elapsed===lastWidgetElapsed||(!force&&Math.abs(elapsed-lastWidgetElapsed)<5)))return;
   lastWidgetStatus=status;
@@ -3867,12 +3858,22 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   widgetPort.postMessage(JSON.stringify({...message,elapsed}));
  }
  window.addEventListener('message',event=>{
-  if(event.origin!==location.origin||event.data!=='consort-audio/connect'||!event.ports[0])return;
+  if(event.origin!==location.origin||!['consort-audio/connect','consort-audio/connect-pip'].includes(event.data)||!event.ports[0])return;
   widgetPort?.close();
   widgetPort=event.ports[0];
+  canFloat=event.data==='consort-audio/connect-pip';
   widgetPort.onmessage=message=>{
    const control=widgetCommands.get(message.data);
-   if(control&&currentId)el(control).click();
+   if(!control)return;
+   if(widgetPlayer===studyPlayer&&state.audio){
+    if(control==='cgPlay'){
+     if(studyPlayer.paused)studyPlayer.play().catch(()=>{});
+     else studyPlayer.pause();
+    }else if(Number.isFinite(studyPlayer.duration)){
+     const delta=control==='cgPrev'?-10:10;
+     studyPlayer.currentTime=Math.max(0,Math.min(studyPlayer.duration,studyPlayer.currentTime+delta));
+    }
+   }else if(currentId)el(control).click();
   };
   lastWidgetStatus='';
   publishWidgetPlayback(true);
@@ -3996,4 +3997,4 @@ p.addEventListener('consort-measure-seek',({detail:{time}})=>{
 p.addEventListener('timeupdate',boundary);p.addEventListener('ended',boundary);
 setInterval(()=>{if(document.hidden||!document.getElementById('study')?.classList.contains('active'))return;const k=key();if(k!==last){last=k;active=null;found=[];signature='';draw()}const s=JSON.stringify(rows());if(s!==signature){signature=s;draw()}},1500);draw();
 })();
-</script><script src="./consorte-study-musicxml.js?v=20261207-compas"></script><script src="./consorte-bass-book.js?v=20261206"></script><link rel="stylesheet" href="./consorte-interface.css?v=20261207"></body></html>
+</script><script src="./consorte-study-musicxml.js?v=20261207-matizado"></script><script src="./consorte-bass-book.js?v=20261206"></script><link rel="stylesheet" href="./consorte-interface.css?v=20261207-audio"></body></html>

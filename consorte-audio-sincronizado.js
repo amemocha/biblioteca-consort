@@ -38,6 +38,7 @@
         <div class="cp-times"><span id="cp-current">0:00</span><span id="cp-duration">0:00</span></div>
       </div>
       <button type="button" class="cp-more" id="consortAudioMore" aria-label="Ajustes de audio y metrónomo" title="Ajustes de audio y metrónomo" aria-controls="cp-settings" aria-expanded="false"><span aria-hidden="true"></span></button>
+      <a id="cpFloat" class="consort-float-link" hidden>Ventana flotante</a>
       <div class="cp-settings" id="cp-settings" hidden>
         <section class="cp-settings-audio" aria-label="Ajustes de reproducción">
           <h3>Reproducción</h3>
@@ -93,7 +94,8 @@
     const indicator=$('cp-beat-indicator'),align=$('cp-align');
     const sample=(Number(localStorage.getItem('consorte_bpm')||'100')||100);
     bpm.value=String(Math.max(30,Math.min(260,sample)));
-    let ctx=null,low=null,high=null,masterGain=null,graphReady=false,eq='natural';
+    let ctx=null,mediaSource=null,low=null,high=null,masterGain=null,graphReady=false,eq='natural';
+    let voiceGraph=null;
     let audible=false,offset=0,lastScheduled=-1,timer=null,raf=null,nodes=[];
     let previousTime=-1,lastBeat=-2;
     const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -157,11 +159,11 @@
       if(!ctx)ctx=new AudioCtx();
       if(!graphReady){
         try{
-          const src=ctx.createMediaElementSource(audio);
+          mediaSource=ctx.createMediaElementSource(audio);
           low=ctx.createBiquadFilter();low.type='lowshelf';low.frequency.value=270;
           high=ctx.createBiquadFilter();high.type='highshelf';high.frequency.value=3000;
           masterGain=ctx.createGain();masterGain.gain.value=Number(volume.value)/100;
-          src.connect(low).connect(high).connect(masterGain).connect(ctx.destination);
+          mediaSource.connect(low).connect(high).connect(masterGain).connect(ctx.destination);
           audio.volume=1;
           graphReady=true;
           applyEQ();
@@ -170,6 +172,43 @@
       try{if(ctx.state==='suspended')await ctx.resume()}catch(err){console.warn('Audio bloqueado:',err)}
       return ctx.state==='running';
     }
+    function clearVoiceMix(){
+      if(!voiceGraph)return;
+      mediaSource.disconnect();
+      voiceGraph.splitter.disconnect();
+      voiceGraph.gains.forEach(node=>node.disconnect());
+      voiceGraph.compressor.disconnect();
+      mediaSource.connect(low);
+      voiceGraph=null;
+    }
+    window.consorteStudyAudioMix={
+      async prepare(){
+        return await unlock()&&graphReady;
+      },
+      select(levels){
+        const splitter=ctx.createChannelSplitter(levels.length);
+        const compressor=ctx.createDynamicsCompressor();
+        compressor.threshold.value=-4;
+        compressor.ratio.value=8;
+        const gains=levels.map(level=>{
+          const gain=ctx.createGain();
+          gain.gain.value=level/100;
+          return gain;
+        });
+        clearVoiceMix();
+        mediaSource.disconnect();
+        mediaSource.connect(splitter);
+        gains.forEach((gain,index)=>{
+          splitter.connect(gain,index).connect(compressor);
+        });
+        compressor.connect(low);
+        voiceGraph={splitter,compressor,gains};
+      },
+      volume(index,level){
+        voiceGraph?.gains[index]?.gain.setTargetAtTime(level/100,ctx.currentTime,.012);
+      },
+      clear:clearVoiceMix
+    };
     function applyEQ(){
       if(!low||!high)return;
       low.gain.value=eq==='warm'?3:eq==='bright'?-1:0;

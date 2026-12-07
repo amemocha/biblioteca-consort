@@ -38,6 +38,7 @@ public class LibraryActivity extends Activity {
         if (active != null) active.close();
         active = new BrowserConnection(this, page);
         AudioWidget.refresh(this);
+        MiniPlayerActivity.refresh();
         active.open();
     }
 
@@ -68,6 +69,10 @@ public class LibraryActivity extends Activity {
         return active == null ? 0 : active.duration;
     }
 
+    static boolean inStudy() {
+        return active != null && active.study;
+    }
+
     private static final class BrowserConnection extends CustomTabsServiceConnection {
         private final Context context;
         private final Uri page;
@@ -84,6 +89,7 @@ public class LibraryActivity extends Activity {
         private boolean playing;
         private int elapsed;
         private int duration;
+        private boolean study;
 
         BrowserConnection(LibraryActivity activity, Uri page) {
             this.activity = activity;
@@ -125,7 +131,7 @@ public class LibraryActivity extends Activity {
         @Override
         public void onServiceDisconnected(ComponentName name) {
             session = null;
-            reportPlayback("", false, 0, 0);
+            reportPlayback("", false, 0, 0, false);
         }
 
         private final CustomTabsCallback callback = new CustomTabsCallback() {
@@ -142,7 +148,7 @@ public class LibraryActivity extends Activity {
                 if (event == NAVIGATION_STARTED) {
                     loaded = false;
                     channelRequested = false;
-                    reportPlayback("", false, 0, 0);
+                    reportPlayback("", false, 0, 0, false);
                 } else if (event == NAVIGATION_FINISHED) {
                     loaded = true;
                     connectMessaging();
@@ -151,7 +157,9 @@ public class LibraryActivity extends Activity {
 
             @Override
             public void onMessageChannelReady(Bundle extras) {
-                if (session != null) session.postMessage("consort-audio/connect", null);
+                String message = MiniPlayerActivity.supported(context)
+                        ? "consort-audio/connect-pip" : "consort-audio/connect";
+                if (session != null) session.postMessage(message, null);
             }
 
             @Override
@@ -162,7 +170,8 @@ public class LibraryActivity extends Activity {
                     if (!"consort-audio/state".equals(state.optString("type"))) return;
                     int total = Math.max(0, state.optInt("duration"));
                     int position = Math.min(total, Math.max(0, state.optInt("elapsed")));
-                    reportPlayback(state.optString("title"), state.optBoolean("playing"), position, total);
+                    reportPlayback(state.optString("title"), state.optBoolean("playing"),
+                            position, total, state.optBoolean("study"));
                 } catch (JSONException ignored) {
                     // Ignore messages outside the playback protocol.
                 }
@@ -175,14 +184,19 @@ public class LibraryActivity extends Activity {
             }
         }
 
-        private void reportPlayback(String updatedTitle, boolean updatedPlaying, int updatedElapsed, int updatedDuration) {
+        private void reportPlayback(String updatedTitle, boolean updatedPlaying,
+                int updatedElapsed, int updatedDuration, boolean updatedStudy) {
             if (updatedTitle.equals(title) && updatedPlaying == playing
-                    && updatedElapsed == elapsed && updatedDuration == duration) return;
+                    && updatedElapsed == elapsed && updatedDuration == duration && updatedStudy == study) return;
             title = updatedTitle;
             playing = updatedPlaying;
             elapsed = updatedElapsed;
             duration = updatedDuration;
-            if (active == this) AudioWidget.refresh(context);
+            study = updatedStudy;
+            if (active == this) {
+                AudioWidget.refresh(context);
+                MiniPlayerActivity.refresh();
+            }
         }
 
         private void openInBrowser() {

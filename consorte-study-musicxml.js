@@ -24,6 +24,11 @@ panel.id='consortXmlSync';
 panel.hidden=true;
 panel.innerHTML='<div class="consort-xml-toolbar"><button type="button" class="primary" id="consortXmlListen" disabled>Escuchar MusicXML</button><strong>Partitura sincronizada</strong><span id="consortXmlPosition" aria-live="off">—</span><label><input id="consortXmlFollow" type="checkbox" checked> Desplazar con el audio</label><button type="button" id="consortXmlLocate">Volver al cursor</button></div><div class="consort-xml-toolbar consort-xml-view-tools"><label id="consortXmlVoiceControl" hidden>Voz del archivo <select id="consortXmlVoice"></select></label><label>Tamaño <select id="consortXmlZoom" aria-label="Tamaño de partitura"><option>60%</option><option>75%</option><option>85%</option><option selected>100%</option><option>125%</option><option>150%</option><option>200%</option></select></label></div><details class="consort-xml-adjust"><summary>Ajustar sincronización</summary><div class="consort-xml-toolbar"><label>Desfase (s) <input id="consortXmlOffset" type="number" step="0.05" value="0" style="width:84px"></label><label>Escala temporal <input id="consortXmlScale" type="number" step="0.001" min="0.25" max="4" value="1" style="width:84px"></label><button type="button" id="consortXmlAlign">Alinear posición actual</button><button type="button" id="consortXmlReset">Restablecer</button></div></details><p id="consortXmlStatus" class="small" role="status"></p>';
 view.before(panel);
+const mixer=document.createElement('details');
+mixer.id='consortXmlMixer';
+mixer.hidden=true;
+mixer.innerHTML='<summary>Matizado por voz</summary><div id="consortXmlChannels"></div><div class="consort-xml-toolbar"><button type="button" id="consortXmlMixPlay">Escuchar con matizado</button><button type="button" id="consortXmlMixReset">Restablecer volúmenes</button></div><p class="small">Ajusta las voces mientras escuchas el audio generado desde MusicXML.</p>';
+$('consortXmlStatus').before(mixer);
 let folderContext=null, xmlState=null, generation=0, loader=null, raf=0;
 let scrollTarget=null, drag=null, preferredZoom=null;
 const follow=$('consortXmlFollow');
@@ -38,6 +43,7 @@ resetScore=function(){
  if(String(state.audio?.id||'').startsWith('xml_generated_')){
   state.audio=null;
   player.pause();
+  window.consorteStudyAudioMix?.clear();
   player.removeAttribute('src');
   player.load();
   if(state.audioUrl)URL.revokeObjectURL(state.audioUrl);
@@ -186,11 +192,36 @@ function buildTimeline(osmd){
  return {timeline:points,measureStarts:starts};
 }
 
-async function renderStudyAudio(points,isCurrent){
+function voiceKey(entry){
+ const voice=entry.ParentVoice;
+ return JSON.stringify([voice.Parent.IdString,entry.ParentSourceStaffEntry?.ParentStaff?.Id,voice.VoiceId]);
+}
+function studyVoices(points){
+ const voices=new Map();
+ for(const {entries} of points)for(const entry of entries){
+  const key=voiceKey(entry);
+  if(!voices.has(key)&&entry.Notes.some(note=>!note.isRest()&&note.Pitch&&fraction(note.Length)>0)){
+   voices.set(key,{key,name:entry.ParentVoice.Parent.Name?.trim()||'Instrumento',volume:100});
+  }
+ }
+ const groups=[...voices.values()];
+ const counts=new Map();
+ for(const group of groups)counts.set(group.name,(counts.get(group.name)||0)+1);
+ const order=new Map();
+ for(const group of groups)if(counts.get(group.name)>1){
+  const next=(order.get(group.name)||0)+1;
+  order.set(group.name,next);
+  group.name+=' · voz '+next;
+ }
+ return groups;
+}
+async function renderStudyAudio(points,isCurrent,channels=[]){
  const notes=[];
+ const voiceIndices=new Map(channels.map(({key},index)=>[key,index]));
  let end=0;
  for(const [index,point] of points.entries()){
   for(const entry of point.entries){
+   const channel=channels.length?voiceIndices.get(voiceKey(entry)):undefined;
    for(const note of entry.Notes){
     if(note.isRest()||!note.Pitch)continue;
     const length=fraction(note.Length);
@@ -205,7 +236,7 @@ async function renderStudyAudio(points,isCurrent){
     }
     const last=points[lo];
     const stop=last.time+(finish-last.beat)*240/last.bpm;
-    notes.push({start:point.time,stop,frequency});
+    notes.push({start:point.time,stop,frequency,channel});
     end=Math.max(end,stop);
    }
   }
@@ -214,14 +245,18 @@ async function renderStudyAudio(points,isCurrent){
  const rate=16000,total=Math.ceil((Math.max(end,points.at(-1).time)+0.12)*rate);
  if(total>rate*1800)throw Error('La partitura supera 30 minutos de reproducción');
  const mix=new Float32Array(total);
- for(const [index,{start,stop,frequency}] of notes.entries()){
+ const stems=channels.map(()=>new Float32Array(total));
+ for(const [index,{start,stop,frequency,channel}] of notes.entries()){
+  const stem=stems[channel];
   const first=Math.round(start*rate), duration=stop-start;
   const tail=0.06, length=Math.min(total-first,Math.ceil((duration+tail)*rate));
   const radians=2*Math.PI*frequency/rate;
   for(let j=0;j<length;j++){
    const t=j/rate, phase=j*radians;
    const envelope=Math.min(1,t/0.008)*Math.exp(-2*t)*Math.min(1,(duration+tail-t)/tail);
-   mix[first+j]+=(Math.sin(phase)+0.35*Math.sin(2*phase)+0.12*Math.sin(3*phase))*envelope;
+   const sample=(Math.sin(phase)+0.35*Math.sin(2*phase)+0.12*Math.sin(3*phase))*envelope;
+   mix[first+j]+=sample;
+   if(stem)stem[first+j]+=sample;
   }
   if(index%250===0){
    await new Promise(resolve=>setTimeout(resolve,0));
@@ -230,18 +265,72 @@ async function renderStudyAudio(points,isCurrent){
  }
  let peak=1;
  for(const sample of mix)peak=Math.max(peak,Math.abs(sample));
- const header=new DataView(new ArrayBuffer(44));
- for(const [offset,word] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[36,'data']]){
+ const blob=await studyWave([mix],rate,30000/peak,isCurrent);
+ if(!blob)return null;
+ for(const stem of stems)for(const sample of stem)peak=Math.max(peak,Math.abs(sample));
+ const tracks=stems.length?await studyWave(stems,rate,30000/peak,isCurrent):null;
+ return isCurrent()?{blob,tracks}:null;
+}
+async function studyWave(channels,rate,gain,isCurrent){
+ const count=channels.length,size=channels[0].length,block=count*2,multi=count>1;
+ const headerLength=multi?68:44;
+ const header=new DataView(new ArrayBuffer(headerLength));
+ for(const [offset,word] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[headerLength-8,'data']]){
   for(let j=0;j<word.length;j++)header.setUint8(offset+j,word.charCodeAt(j));
  }
- for(const [offset,value] of [[4,36+total*2],[16,16],[24,rate],[28,rate*2],[40,total*2]])header.setUint32(offset,value,true);
- for(const [offset,value] of [[20,1],[22,1],[32,2],[34,16]])header.setUint16(offset,value,true);
- const pcm=new DataView(new ArrayBuffer(total*2));
- for(let i=0;i<total;i++)pcm.setInt16(i*2,Math.round(mix[i]*30000/peak),true);
- return new Blob([header,pcm],{type:'audio/wav'});
+ for(const [offset,value] of [[4,headerLength-8+size*block],[16,multi?40:16],[24,rate],[28,rate*block],[headerLength-4,size*block]])header.setUint32(offset,value,true);
+ for(const [offset,value] of [[20,multi?65534:1],[22,count],[32,block],[34,16]])header.setUint16(offset,value,true);
+ if(multi){
+  // PCM extensible, sin posiciones de altavoz: un canal por voz escrita.
+  header.setUint16(36,22,true);
+  header.setUint16(38,16,true);
+  new Uint8Array(header.buffer,44,16).set([1,0,0,0,0,0,16,0,128,0,0,170,0,56,155,113]);
+ }
+ const data=[header];
+ for(let first=0;first<size;first+=131072){
+  const frames=Math.min(131072,size-first);
+  const pcm=new DataView(new ArrayBuffer(frames*block));
+  for(let i=0;i<frames;i++)for(let c=0;c<count;c++){
+   pcm.setInt16(i*block+c*2,Math.round(channels[c][first+i]*gain),true);
+  }
+  data.push(pcm);
+  await new Promise(resolve=>setTimeout(resolve,0));
+  if(!isCurrent())return null;
+ }
+ return new Blob(data,{type:'audio/wav'});
 }
 
 const listen=$('consortXmlListen');
+const mixPlay=$('consortXmlMixPlay');
+function drawMixer(score){
+ mixer.hidden=score.voices.length<2;
+ mixer.open=false;
+ const rows=$('consortXmlChannels');
+ rows.replaceChildren();
+ for(const [index,voice] of score.voices.entries()){
+  const row=document.createElement('label');
+  row.className='consort-xml-channel';
+  const name=document.createElement('span');
+  name.textContent=voice.name;
+  const slider=document.createElement('input');
+  slider.type='range';slider.min='0';slider.max='150';slider.step='1';slider.value=String(voice.volume);
+  slider.setAttribute('aria-label','Volumen de '+voice.name);
+  const value=document.createElement('output');
+  value.textContent=voice.volume+'%';
+  slider.oninput=()=>{
+   voice.volume=Number(slider.value);
+   value.textContent=voice.volume+'%';
+   if(xmlState===score&&state.audio?.id===score.mixId)window.consorteStudyAudioMix.volume(index,voice.volume);
+  };
+  row.append(name,slider,value);rows.append(row);
+ }
+}
+$('consortXmlMixReset').onclick=()=>{
+ for(const slider of $('consortXmlChannels').querySelectorAll('input[type="range"]')){
+  slider.value='100';
+  slider.dispatchEvent(new Event('input'));
+ }
+};
 const chooseMusicXml=$('chooseStudyMusicXml');
 chooseMusicXml.hidden=false;
 chooseMusicXml.onclick=()=>pickExisting('musicxml');
@@ -254,36 +343,50 @@ directMusicXml.onchange=()=>{
 function openLocalMusicXml(file){
  return chooseScore({id:'direct_'+file.name,name:file.name,blob:file,kind:'other'}).catch(error=>alert(error.message));
 }
-async function playStudyScore(){
+async function playStudyScore(withMix=false){
  const score=xmlState;
- if(!score||listen.disabled)return;
+ if(!score||listen.disabled||(withMix&&score.voices.length<2))return;
  const selection=studySelection,audioRequest=studyAudioRequest;
  const visible=()=>score===xmlState&&selection===studySelection&&$('study').classList.contains('active');
  const current=()=>visible()&&audioRequest===studyAudioRequest;
- const id='xml_generated_'+score.record.id+(score.section?'_'+score.section:'');
+ const id='xml_generated_'+score.record.id+(score.section?'_'+score.section:'')+(withMix?'_matizado':'');
  if(state.audio?.id===id){
   if(score.pendingMeasure)await seekPendingMeasure(score);
   else await player.play().catch(()=>status('Pulsa Reproducir en el reproductor.'));
   return;
  }
+ const {offset,scale}=values();
+ const position=withMix&&state.audio?Math.max(0,(player.currentTime-offset)/scale):0;
+ const speed=player.playbackRate;
  listen.disabled=true;
- status('Generando audio desde la partitura…');
+ mixPlay.disabled=true;
+ status(withMix?'Preparando las voces de la partitura…':'Generando audio desde la partitura…');
  try{
-  const blob=await renderStudyAudio(score.timeline,current);
-  if(!blob||!current())return;
+  const routing=window.consorteStudyAudioMix;
+  if(withMix&&!(await routing?.prepare()))throw Error('Activa el sonido en el navegador y vuelve a intentar.');
+  if(!current())return;
+  const rendered=await renderStudyAudio(score.timeline,current,withMix?score.voices:[]);
+  if(!rendered||!current())return;
   // Temporary audio belongs to this view. Use the existing player and its clock.
-  await chooseAudio({id,blob,name:'Audio generado · '+score.record.name,kind:'audio'},selection);
+  await chooseAudio({id,blob:rendered.blob,name:(withMix?'Matizado · ':'Audio generado · ')+score.record.name,kind:'audio'},selection,rendered.tracks);
   if(!visible()||state.audio?.id!==id)return;
+  if(withMix){
+   routing.select(score.voices.map(voice=>voice.volume));
+   score.mixId=id;
+   player.playbackRate=speed;
+   if(position>0)player.currentTime=Math.min(position,score.timeline.at(-1).time);
+  }
   $('consortXmlOffset').value=0;
   $('consortXmlScale').value=1;
   saveAlignment();
-  status(score.section?'Audio de Guitarra '+score.section+' generado desde la transcripción. Revisa las notas contra el PDF.':'Audio generado desde este MusicXML.');
+  status(withMix?'Matizado activo. Puedes ajustar cada voz mientras suena.':score.section?'Audio de Guitarra '+score.section+' generado desde la transcripción. Revisa las notas contra el PDF.':'Audio generado desde este MusicXML.');
   if(score.pendingMeasure)await seekPendingMeasure(score);
   else await player.play().catch(()=>status('Audio listo. Pulsa Escuchar MusicXML para reproducir.'));
- }catch(error){if(xmlState===score)status('No se pudo generar audio: '+error.message)}
- finally{if(xmlState===score)listen.disabled=false}
+ }catch(error){if(xmlState===score)status((withMix?'No se pudo activar el matizado: ':'No se pudo generar audio: ')+error.message)}
+ finally{if(xmlState===score){listen.disabled=false;mixPlay.disabled=false}}
 }
-listen.onclick=playStudyScore;
+listen.onclick=()=>playStudyScore();
+mixPlay.onclick=()=>playStudyScore(true);
 
 function measureAt(score,svg,event){
  if(!score.host.contains(svg))return;
@@ -534,7 +637,7 @@ chooseScore=async function(r,selection=studySelection,voiceOverride){
  const selectedFile=state.piece;
  const voice=voiceOverride??(folderRole(rec(r.parent))||(selectedFile?role(consortRecordVoice(selectedFile)):''));
  const request=++studyScoreRequest;resetScore();const token=generation;
- $('tabView').hidden=true;view.hidden=false;panel.hidden=false;$('consortXmlVoiceControl').hidden=true;follow.checked=true;status('Cargando MusicXML…');
+ $('tabView').hidden=true;view.hidden=false;panel.hidden=false;mixer.hidden=true;$('consortXmlVoiceControl').hidden=true;follow.checked=true;status('Cargando MusicXML…');
  $('scoreName').textContent=r.name;view.textContent='Preparando partitura digital…';
  try{const [{source,ready,section,voices},api]=await Promise.all([xmlText(r,voice),loadRenderer()]);
  if(token!==generation||selection!==studySelection||request!==studyScoreRequest)return;
@@ -551,6 +654,8 @@ chooseScore=async function(r,selection=studySelection,voiceOverride){
  voiceSelect.value=section||'';
  $('consortXmlVoiceControl').hidden=!voices.length;
  Object.assign(score,buildTimeline(osmd));state.score=ready;state.marks=[];renderMarks();xmlState=score;for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=true;$('pageLabel').textContent='MusicXML';readAlignment();listen.disabled=false;chooseMusicXml.hidden=true;
+ score.voices=studyVoices(score.timeline);
+ mixPlay.disabled=false;drawMixer(score);
  if(section)$('scoreName').textContent='Guitarra '+section+' · Transcripción MusicXML';
  status(voices.length&&!section?'Toca un compás para escuchar desde ahí o elige una voz.':'Toca un compás para escuchar desde ahí.');update();if(!player.paused&&!raf)raf=requestAnimationFrame(frame);
  }catch(e){if(token===generation&&selection===studySelection){view.textContent='No se pudo mostrar MusicXML: '+e.message;status('Puedes seleccionar un PDF y seguir utilizando las marcas manuales.')}throw e}

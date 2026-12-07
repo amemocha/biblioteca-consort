@@ -30,7 +30,24 @@
                 <data android:scheme="https" android:host="biblioteca-consort.onrender.com" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".MiniPlayerActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity="cl.consorte.biblioteca.mobile.floating"
+            android:launchMode="singleTask"
+            android:supportsPictureInPicture="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="consort" android:host="reproductor" />
+            </intent-filter>
+        </activity>
         <activity android:name=".ToggleAudioActivity" android:exported="false" android:excludeFromRecents="true" />
+        <receiver android:name=".ToggleAudioActivity$PictureControl" android:exported="false" />
         <service android:name="androidx.browser.customtabs.PostMessageService" android:exported="true" />
 
         <receiver android:name=".AudioWidget$Compact" android:exported="false" android:label="@string/widget_compact">

@@ -45,6 +45,9 @@ public class AudioWidget extends AppWidgetProvider {
         if (visibleLayout == R.layout.audio_tall || visibleLayout == R.layout.audio_narrow) {
             bindControl(context, views, R.id.previous_audio, ToggleAudioActivity.PREVIOUS);
             bindControl(context, views, R.id.next_audio, ToggleAudioActivity.NEXT);
+            boolean studying = LibraryActivity.inStudy();
+            views.setContentDescription(R.id.previous_audio, context.getString(studying ? R.string.rewind : R.string.previous));
+            views.setContentDescription(R.id.next_audio, context.getString(studying ? R.string.advance : R.string.next));
             String title = LibraryActivity.audioTitle();
             views.setTextViewText(R.id.open_audios, title.isEmpty() ? context.getString(R.string.audio) : title);
             views.setContentDescription(R.id.open_audios, title.isEmpty() ? context.getString(R.string.audio)
@@ -61,8 +64,7 @@ public class AudioWidget extends AppWidgetProvider {
     }
 
     private static void bindControl(Context context, RemoteViews views, int button, String command) {
-        Intent intent = new Intent(context, ToggleAudioActivity.class).setAction(command);
-        views.setOnClickPendingIntent(button, PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE));
+        views.setOnClickPendingIntent(button, ToggleAudioActivity.action(context, command));
     }
 
     private static String formatTime(int seconds) {

@@ -415,3 +415,48 @@ html[data-consort-role="guest"] #orchestraAccountSettings { border-radius: 22px;
   .cg-cover img { width: 36px; height: 36px; }
   #generalplayer .cg-trackrow .cg-favorite,#generalplayer .cg-trackrow .cg-more { min-height: 44px; }
 }
+
+#consortXmlMixer {
+  margin-top: .65rem;
+  border: 1px solid #cfdbf2;
+  border-radius: 12px;
+  padding: .65rem .75rem;
+  background: #f4f7ff;
+}
+#consortXmlMixer[hidden], .consort-float-link[hidden] { display: none !important; }
+#consortXmlMixer summary { width: fit-content; cursor: pointer; font-weight: 730; color: #244186; }
+#consortXmlChannels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 9px;
+  margin: .7rem 0;
+}
+.consort-xml-channel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .15rem .5rem;
+  padding: .5rem .65rem;
+  border-radius: 9px;
+  border: 1px solid #dae3f6;
+  background: #fff;
+}
+.consort-xml-channel span { overflow-wrap: anywhere; font-size: 13px; font-weight: 670; }
+.consort-xml-channel output { grid-column: 2; grid-row: 1; color: #2b4da1; font-size: 12px; font-variant-numeric: tabular-nums; }
+.consort-xml-channel input { grid-column: 1 / -1; width: 100%; min-width: 0; margin: 0; min-height: 28px; }
+#consortXmlMixer p { margin: .45rem 0 0; }
+#consortXmlMixPlay:not(:disabled) { color: #2c4ba0 !important; border-color: #b9cbfa !important; background: #edf2ff !important; }
+.consort-float-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: .4rem .65rem;
+  border-radius: 9px;
+  background: #5780d733;
+  border: 1px solid #7a99de73;
+  color: #eef4ff;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.consort-float-link:hover, .consort-float-link:focus-visible { background: #5780d75c; }
+#cpFloat { grid-column: 1 / -1; margin-top: .45rem; justify-self: end; }

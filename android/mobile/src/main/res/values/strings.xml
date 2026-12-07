@@ -9,6 +9,12 @@
     <string name="pause_symbol">Ⅱ</string>
     <string name="previous">Pista anterior</string>
     <string name="next">Pista siguiente</string>
+    <string name="rewind">Retroceder diez segundos</string>
+    <string name="advance">Adelantar diez segundos</string>
+    <string name="playing">Reproduciendo</string>
+    <string name="paused">En pausa</string>
+    <string name="float_audio_required">Reproduce un audio en Biblioteca Consort para abrir la ventana flotante.</string>
+    <string name="float_not_enabled">Permite Imagen en imagen para Biblioteca Consort en los ajustes de Android.</string>
     <string name="previous_symbol">⏮</string>
     <string name="next_symbol">⏭</string>
     <string name="open_current_audio">Abrir Audios · %1$s</string>
