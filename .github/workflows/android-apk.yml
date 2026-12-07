@@ -54,11 +54,11 @@ jobs:
           mkdir -p android/app/src/main/assets
           cp index.html android/app/src/main/assets/index.html
           test -s android/app/src/main/assets/index.html
-      - name: Compilar APK de prueba
+      - name: Compilar Biblioteca y widget
         working-directory: android
         shell: bash
         run: |
-          gradle --no-daemon --stacktrace --info :app:assembleDebug :widget:assembleDebug
+          gradle --no-daemon --stacktrace --info :app:assembleDebug :widget:assembleDebug :mobile:assembleRelease
       - name: Guardar registros de diagnostico
         if: failure()
         uses: actions/upload-artifact@v4
@@ -81,6 +81,12 @@ jobs:
         with:
           name: Biblioteca-Consort-Widget-APK
           path: android/widget/build/outputs/apk/debug/widget-debug.apk
+          if-no-files-found: error
+      - name: Guardar el APK de Biblioteca para firmar
+        uses: actions/upload-artifact@v4
+        with:
+          name: Biblioteca-Consort-Android-Sin-Firma
+          path: android/mobile/build/outputs/apk/release/mobile-release-unsigned.apk
           if-no-files-found: error
 
   publish-widget:
