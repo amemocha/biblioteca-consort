@@ -47,9 +47,9 @@ public class LibraryActivity extends Activity {
         super.onDestroy();
     }
 
-    static boolean toggleAudio() {
+    static boolean controlAudio(String command) {
         return active != null && active.session != null && !active.title.isEmpty()
-                && active.session.postMessage("consort-audio/toggle", null) == CustomTabsService.RESULT_SUCCESS;
+                && active.session.postMessage("consort-audio/" + command, null) == CustomTabsService.RESULT_SUCCESS;
     }
 
     static String audioTitle() {
@@ -58,6 +58,14 @@ public class LibraryActivity extends Activity {
 
     static boolean audioPlaying() {
         return active != null && active.playing;
+    }
+
+    static int audioElapsed() {
+        return active == null ? 0 : active.elapsed;
+    }
+
+    static int audioDuration() {
+        return active == null ? 0 : active.duration;
     }
 
     private static final class BrowserConnection extends CustomTabsServiceConnection {
@@ -74,6 +82,8 @@ public class LibraryActivity extends Activity {
         private boolean channelRequested;
         private String title = "";
         private boolean playing;
+        private int elapsed;
+        private int duration;
 
         BrowserConnection(LibraryActivity activity, Uri page) {
             this.activity = activity;
@@ -115,7 +125,7 @@ public class LibraryActivity extends Activity {
         @Override
         public void onServiceDisconnected(ComponentName name) {
             session = null;
-            reportPlayback("", false);
+            reportPlayback("", false, 0, 0);
         }
 
         private final CustomTabsCallback callback = new CustomTabsCallback() {
@@ -132,7 +142,7 @@ public class LibraryActivity extends Activity {
                 if (event == NAVIGATION_STARTED) {
                     loaded = false;
                     channelRequested = false;
-                    reportPlayback("", false);
+                    reportPlayback("", false, 0, 0);
                 } else if (event == NAVIGATION_FINISHED) {
                     loaded = true;
                     connectMessaging();
@@ -150,7 +160,9 @@ public class LibraryActivity extends Activity {
                 try {
                     JSONObject state = new JSONObject(message);
                     if (!"consort-audio/state".equals(state.optString("type"))) return;
-                    reportPlayback(state.optString("title"), state.optBoolean("playing"));
+                    int total = Math.max(0, state.optInt("duration"));
+                    int position = Math.min(total, Math.max(0, state.optInt("elapsed")));
+                    reportPlayback(state.optString("title"), state.optBoolean("playing"), position, total);
                 } catch (JSONException ignored) {
                     // Ignore messages outside the playback protocol.
                 }
@@ -163,10 +175,13 @@ public class LibraryActivity extends Activity {
             }
         }
 
-        private void reportPlayback(String updatedTitle, boolean updatedPlaying) {
-            if (updatedTitle.equals(title) && updatedPlaying == playing) return;
+        private void reportPlayback(String updatedTitle, boolean updatedPlaying, int updatedElapsed, int updatedDuration) {
+            if (updatedTitle.equals(title) && updatedPlaying == playing
+                    && updatedElapsed == elapsed && updatedDuration == duration) return;
             title = updatedTitle;
             playing = updatedPlaying;
+            elapsed = updatedElapsed;
+            duration = updatedDuration;
             if (active == this) AudioWidget.refresh(context);
         }
 

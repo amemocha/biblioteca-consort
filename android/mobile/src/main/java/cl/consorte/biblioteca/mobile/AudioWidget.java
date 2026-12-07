@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Bundle;
 import android.widget.RemoteViews;
 
 public class AudioWidget extends AppWidgetProvider {
@@ -17,23 +18,56 @@ public class AudioWidget extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
-        manager.updateAppWidget(ids, build(context));
+        for (int id : ids) {
+            manager.updateAppWidget(id, build(context, manager.getAppWidgetOptions(id)));
+        }
     }
 
-    private RemoteViews build(Context context) {
-        RemoteViews views = new RemoteViews(context.getPackageName(), layout);
+    @Override
+    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
+        manager.updateAppWidget(id, build(context, options));
+    }
+
+    private RemoteViews build(Context context, Bundle options) {
+        int width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
+        int height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT);
+        int visibleLayout = width > 0 && width < 185 ? R.layout.audio_compact : layout;
+        if (visibleLayout == R.layout.audio_compact && height > 0 && height < 65 && width >= 76) {
+            visibleLayout = R.layout.audio_compact_row;
+        }
+        RemoteViews views = new RemoteViews(context.getPackageName(), visibleLayout);
         Intent audios = new Intent(context, LibraryActivity.class).setData(LibraryActivity.AUDIOS);
-        Intent toggle = new Intent(context, ToggleAudioActivity.class);
         views.setOnClickPendingIntent(R.id.open_audios, PendingIntent.getActivity(context, 0, audios, PendingIntent.FLAG_IMMUTABLE));
-        views.setOnClickPendingIntent(R.id.toggle_audio, PendingIntent.getActivity(context, 0, toggle, PendingIntent.FLAG_IMMUTABLE));
+        bindControl(context, views, R.id.toggle_audio, ToggleAudioActivity.PLAY_PAUSE);
         boolean playing = LibraryActivity.audioPlaying();
         views.setTextViewText(R.id.toggle_audio, context.getString(playing ? R.string.pause_symbol : R.string.play_symbol));
         views.setContentDescription(R.id.toggle_audio, context.getString(playing ? R.string.pause : R.string.play));
-        if (layout == R.layout.audio_tall) {
+        if (visibleLayout == R.layout.audio_tall || visibleLayout == R.layout.audio_narrow) {
+            bindControl(context, views, R.id.previous_audio, ToggleAudioActivity.PREVIOUS);
+            bindControl(context, views, R.id.next_audio, ToggleAudioActivity.NEXT);
             String title = LibraryActivity.audioTitle();
-            views.setTextViewText(R.id.audio_title, title.isEmpty() ? context.getString(R.string.choose_audio) : title);
+            views.setTextViewText(R.id.open_audios, title.isEmpty() ? context.getString(R.string.audio) : title);
+            views.setContentDescription(R.id.open_audios, title.isEmpty() ? context.getString(R.string.audio)
+                    : context.getString(R.string.open_current_audio, title));
+            int length = LibraryActivity.audioDuration();
+            int elapsed = LibraryActivity.audioElapsed();
+            views.setProgressBar(R.id.audio_progress, Math.max(1, length), elapsed, false);
+            if (visibleLayout == R.layout.audio_tall) {
+                views.setTextViewText(R.id.audio_time, context.getString(R.string.audio_timing,
+                        formatTime(elapsed), formatTime(length)));
+            }
         }
         return views;
+    }
+
+    private static void bindControl(Context context, RemoteViews views, int button, String command) {
+        Intent intent = new Intent(context, ToggleAudioActivity.class).setAction(command);
+        views.setOnClickPendingIntent(button, PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE));
+    }
+
+    private static String formatTime(int seconds) {
+        int remainder = seconds % 60;
+        return (seconds / 60) + ":" + (remainder < 10 ? "0" : "") + remainder;
     }
 
     static void refresh(Context context) {

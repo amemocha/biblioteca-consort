@@ -6,9 +6,19 @@
         <item name="android:minWidth">0dp</item>
         <item name="android:minHeight">0dp</item>
         <item name="android:padding">0dp</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:ellipsize">end</item>
         <item name="android:textColor">#FFFAEF</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:textSize">13sp</item>
         <item name="android:textStyle">bold</item>
+    </style>
+    <style name="AudioWidgetPlain" parent="AudioWidgetButton">
+        <item name="android:background">?android:attr/selectableItemBackground</item>
+    </style>
+    <style name="AudioWidgetPlay" parent="AudioWidgetButton">
+        <item name="android:background">@drawable/audio_play_button</item>
+        <item name="android:textColor">#142547</item>
+        <item name="android:textSize">15sp</item>
     </style>
 </resources>

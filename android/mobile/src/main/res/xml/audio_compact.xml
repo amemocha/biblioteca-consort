@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_audio_description" android:initialLayout="@layout/audio_compact"
-    android:minWidth="110dp" android:minHeight="40dp" android:targetCellWidth="2" android:targetCellHeight="1"
+    android:minWidth="42dp" android:minHeight="108dp" android:targetCellWidth="1" android:targetCellHeight="2"
     android:previewLayout="@layout/audio_compact" android:previewImage="@drawable/ic_biblioteca"
     android:updatePeriodMillis="0" android:widgetCategory="home_screen" />

@@ -60,6 +60,11 @@ public class MainActivity extends Activity {
         Uri uri=request.getUrl();
         if(!"consorte.app.local".equals(uri.getHost()))return null;
         String path=uri.getPath();
+        if("/consorte-interface.css".equals(path)){
+          try{
+            return new WebResourceResponse("text/css","UTF-8",getAssets().open("consorte-interface.css"));
+          }catch(IOException e){return null;}
+        }
         if(path!=null&&path.startsWith("/shared-file/")){
           try{int i=Integer.parseInt(path.substring("/shared-file/".length()));if(i>=0&&i<sharedUris.size())return new WebResourceResponse("application/octet-stream",null,getContentResolver().openInputStream(sharedUris.get(i)));}catch(Exception ignored){}
           return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));

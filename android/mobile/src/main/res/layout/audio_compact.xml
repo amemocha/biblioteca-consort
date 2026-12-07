@@ -5,11 +5,13 @@
     android:layout_height="match_parent"
     android:padding="4dp"
     android:background="@drawable/audio_card"
-    android:orientation="horizontal">
-    <Button android:id="@+id/open_audios" style="@style/AudioWidgetButton"
-        android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
-        android:layout_marginEnd="4dp" android:text="@string/audio" />
-    <Button android:id="@+id/toggle_audio" style="@style/AudioWidgetButton"
-        android:layout_width="38dp" android:layout_height="match_parent"
+    android:gravity="center_horizontal"
+    android:orientation="vertical">
+    <Button android:id="@+id/open_audios" style="@style/AudioWidgetPlain"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:drawableTop="@drawable/audio_album" android:drawablePadding="1dp"
+        android:paddingTop="4dp" android:textSize="10sp" android:text="@string/audio" />
+    <Button android:id="@+id/toggle_audio" style="@style/AudioWidgetPlay"
+        android:layout_width="32dp" android:layout_height="32dp" android:layout_marginTop="3dp"
         android:contentDescription="@string/play" android:text="@string/play_symbol" />
 </LinearLayout>

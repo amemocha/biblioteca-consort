@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'consorte-interface.css'
       - 'android/**'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
@@ -52,7 +53,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p android/app/src/main/assets
-          cp index.html android/app/src/main/assets/index.html
+          cp index.html consorte-interface.css android/app/src/main/assets/
           test -s android/app/src/main/assets/index.html
       - name: Compilar Biblioteca y widget
         working-directory: android
