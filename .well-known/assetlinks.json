@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.use_as_origin"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "cl.consorte.biblioteca.mobile",
+      "sha256_cert_fingerprints": [
+        "A5:4F:A2:38:58:3C:42:26:E9:FF:F8:C6:79:97:30:E8:0C:77:C3:D0:5B:1B:67:15:11:ED:81:52:2C:3D:C9:C2"
+      ]
+    }
+  }
+]

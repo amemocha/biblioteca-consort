@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_biblioteca"
@@ -8,10 +18,7 @@
         android:theme="@android:style/Theme.Translucent.NoTitleBar">
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
 
-        <activity android:name="com.google.androidbrowserhelper.trusted.LauncherActivity" android:exported="true">
-            <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="@string/library_url" />
-            <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/chrome" />
-            <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/chrome" />
+        <activity android:name=".LibraryActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -23,5 +30,20 @@
                 <data android:scheme="https" android:host="biblioteca-consort.onrender.com" />
             </intent-filter>
         </activity>
+        <activity android:name=".ToggleAudioActivity" android:exported="false" android:excludeFromRecents="true" />
+        <service android:name="androidx.browser.customtabs.PostMessageService" android:exported="true" />
+
+        <receiver android:name=".AudioWidget$Compact" android:exported="false" android:label="@string/widget_compact">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/audio_compact" />
+        </receiver>
+        <receiver android:name=".AudioWidget$Tall" android:exported="false" android:label="@string/widget_tall">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/audio_tall" />
+        </receiver>
+        <receiver android:name=".AudioWidget$Narrow" android:exported="false" android:label="@string/widget_narrow">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/audio_narrow" />
+        </receiver>
     </application>
 </manifest>

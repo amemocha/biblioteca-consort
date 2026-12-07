@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="8dp"
+    android:background="@drawable/audio_card"
+    android:orientation="vertical">
+    <Button android:id="@+id/open_audios" style="@style/AudioWidgetButton"
+        android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/audio" />
+    <TextView android:id="@+id/audio_title" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:gravity="center"
+        android:paddingVertical="8dp" android:ellipsize="end" android:maxLines="4"
+        android:text="@string/choose_audio" android:textColor="#FFFAEF" android:textSize="14sp" />
+    <Button android:id="@+id/toggle_audio" style="@style/AudioWidgetButton"
+        android:layout_width="match_parent" android:layout_height="52dp" android:textSize="20sp"
+        android:contentDescription="@string/play" android:text="@string/play_symbol" />
+</LinearLayout>

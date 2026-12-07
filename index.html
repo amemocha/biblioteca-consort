@@ -191,7 +191,7 @@ document.documentElement.dataset.consortRole=consortAccessRole();
 .consort-xml-phone-paper{max-width:none}
 .consort-xml-phone-paper img[id^="cursorImg-"]{min-width:var(--consort-xml-cursor-width,2.5px)}
 </style>
-</head><body><div class="app"><aside class="sidebar"><div class="logos"><img id="logA"><img id="logB"></div><button class="nav active" data-page="library">▦ Biblioteca</button><button class="nav" data-page="consortstudio">♫ Consort Studio</button><button class="nav" data-page="calendar">▣ Calendario</button><button class="nav" data-page="backup">⚙ Configuración</button><div class="sidefoot">Biblioteca Consort</div></aside><main class="main"><header class="top"><div class="consort-header-navigation" role="navigation" aria-label="Navegación"><button id="consortNavBack" type="button" title="Carpeta anterior" aria-label="Atrás">←</button><button id="consortNavForward" type="button" title="Adelante" aria-label="Adelante">→</button></div><strong>Biblioteca Consort</strong><img id="headerLogo" alt="Biblioteca Consort"></header><div class="content">
+</head><body><div class="app"><aside class="sidebar"><div class="logos"><img id="logA"><img id="logB"></div><button class="nav active" data-page="library">▦ Biblioteca</button><button class="nav" data-page="generalplayer">♪ Audios</button><button class="nav" data-page="consortstudio">♫ Consort Studio</button><button class="nav" data-page="calendar">▣ Calendario</button><button class="nav" data-page="backup">⚙ Configuración</button><div class="sidefoot">Biblioteca Consort</div></aside><main class="main"><header class="top"><div class="consort-header-navigation" role="navigation" aria-label="Navegación"><button id="consortNavBack" type="button" title="Carpeta anterior" aria-label="Atrás">←</button><button id="consortNavForward" type="button" title="Adelante" aria-label="Adelante">→</button></div><strong>Biblioteca Consort</strong><img id="headerLogo" alt="Biblioteca Consort"></header><div class="content">
 <section class="page active" id="library"><h1>Tu biblioteca musical</h1><p id="orchestraSyncNotice" role="status" aria-live="polite">Conectando con el repertorio compartido…</p><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0 16px"><button id="printLibraryScore" type="button" style="background:#fff;color:#202020;border:2px solid #333;font-size:16px;font-weight:800;padding:13px 20px;box-shadow:0 2px 8px #0002">🖨 IMPRIMIR PARTITURA</button><span class="small">Selecciona cualquier partitura PDF o imagen para imprimirla completa.</span></div><p class="sub">Organiza canciones, carpetas, partituras y audios. Toca un archivo para abrirlo.</p><div class="card"><div class="flex" id="consortSearchRow"><input class="fill" id="search" placeholder="Buscar canción o carpeta…" aria-label="Buscar canciones o carpetas"><details id="consortLibraryMenu"><summary aria-label="Opciones de biblioteca" title="Más opciones">⋯</summary><div id="consortLibraryMenuContent"></div></details><select id="instrumentFilter" aria-label="Filtrar guitarra"><option value="">Todas las guitarras</option><option>Soprano</option><option>Alto</option><option>Tenor</option><option>Bajo</option><option>Contrabajo</option><option>General</option></select><select id="typeFilter"><option value="">Todos los archivos</option><option value="audio">Audios</option><option value="score">Partituras</option></select><select id="songFilter" aria-label="Filtrar por canción"><option value="">Todas las canciones</option></select><select id="categoryFilter" aria-label="Filtrar por categoría"><option value="">Todas las categorías</option></select><label class="small" style="display:flex;align-items:center;gap:5px"><input type="checkbox" id="groupBySong"> Agrupar por canción</label></div><div id="folderLocation" role="status" style="font-weight:700;margin:8px 0"></div><div id="consort-folder-duplicate-report" hidden style="margin:8px 0;padding:12px;background:#f7f1ff;border:1px solid #bca4d9;border-radius:12px"></div><div id="consort-cloud-folder-info" style="margin:10px 0;padding:12px 14px;border:1px solid #b9a2db;background:#f7f3ff;color:#3b2862;border-radius:12px;font-size:14px"><strong>Carpetas de la nube</strong> · Se recuperan al iniciar sesión. <button type="button" id="consort-cloud-recovery-shortcut" style="margin-left:8px;background:#6745a1;color:white">Verificar y recuperar carpetas</button><span id="consort-cloud-folder-info-status" style="display:block;font-size:12px;margin-top:5px"></span></div><div class="flex" id="folderNavigation" hidden style="gap:10px;margin:12px 0;flex-wrap:wrap"><button class="primary" id="backToLibraryHome" type="button" style="background:#8b522e;color:white;font-weight:750;font-size:15px;padding:12px 18px">← Volver al inicio</button><button id="backToParentFolder" type="button" style="font-size:14px;padding:11px 16px">↑ Carpeta anterior</button></div><div class="tree" id="breadcrumbs"></div><div class="flex"><button id="undoLastLibraryAction" disabled type="button">↶ Deshacer última acción</button><button id="consort-check-duplicate-folders" type="button">Revisar carpetas duplicadas</button><button id="selectLibraryFolders" type="button">☑ Seleccionar archivos y carpetas</button><button id="selectAllLibraryFolders" type="button" hidden>☑ Seleccionar todos los visibles</button><button id="clearSelectedLibraryFolders" type="button" hidden>Deseleccionar todas</button><label id="folderSizeControls" hidden style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-weight:700">Tamaño de carpetas <select id="folderSizeChoice" aria-label="Tamaño de carpetas"><option value="small">Pequeño</option><option value="normal" selected>Normal</option><option value="large">Grande</option><option value="extra">Muy grande</option></select><button id="sizeSelectedFolders" type="button">Aplicar a seleccionadas</button><button id="sizeAllFolders" type="button">Aplicar a todas</button></label><button id="moveSelectedFolders" type="button" class="primary" hidden>Mover seleccionados (0)</button><button id="deleteSelectedFolders" type="button" class="danger" hidden>Eliminar seleccionados (0)</button><button id="cancelFolderSelection" type="button" hidden>Cancelar selección</button><button class="primary" id="newFolder">＋ Nueva carpeta</button><button class="primary" id="organizeSongs" type="button" style="background:#8b522e;color:#fff;font-weight:750">↪ Organizar canciones en carpetas</button><button id="pickFiles">↑ Elegir archivos</button><span class="small">PDF, imágenes, MP3, WAV, MusicXML</span></div><div class="drop" id="drop"> Arrastra archivos aquí o toca para seleccionarlos</div><input class="hidden" type="file" multiple id="fileInput" accept=".pdf,.mp3,.wav,.ogg,.m4a,.aac,.musicxml,.xml,.mxl,.png,.jpg,.jpeg,.webp,audio/*,image/*,application/pdf"><p id="uploadStatus" class="status" role="status"></p></div><div class="library-view-toolbar" aria-label="Forma de mostrar los archivos">
  <span class="view-label">Ver archivos como:</span>
  <div class="view-switch" role="group" aria-label="Vista de biblioteca">
@@ -360,14 +360,14 @@ document.documentElement.dataset.consortRole=consortAccessRole();
 <div id="tabView" class="tabview" hidden><div class="flex" style="margin-bottom:12px"><strong>Tablatura de esta pieza</strong><button id="tabBack" type="button">Volver a partitura</button><button id="tabPrev" type="button">◀ Página</button><span id="tabPageLabel" class="time">0 / 0</span><button id="tabNext" type="button">Página ▶</button><button id="tabFullscreen" type="button" aria-label="Pantalla completa de tablatura">⛶ Pantalla completa</button><button id="tabOpen" type="button">Abrir en otra pestaña ↗</button></div><div id="tabDisplay" class="scoreview" aria-label="Visor de tablatura"></div></div></div><div class="tools"><div class="card"><h2>Metrónomo</h2><div class="flex"><label>BPM <input id="bpm" type="number" min="30" max="260" value="100" style="width:90px"></label><label>Compás <select id="beats"><option value="2">2/4</option><option value="3">3/4</option><option value="4" selected>4/4</option><option value="6">6/8</option></select></label><span id="meterLamp"></span><button id="metronome" class="primary">▶ Iniciar</button></div><p class="small">El primer pulso lleva un acento.</p></div><div class="card stickyAudio"><h2>Audio</h2><div class="flex"><button id="chooseAudio"> Seleccionar audio</button><span id="audioName" class="small">Sin seleccionar</span></div><audio id="player" controls preload="metadata"></audio><div class="flex"><label for="speed">Velocidad</label><input class="fill" id="speed" type="range" min="50" max="150" value="100" step="5"><span id="speedText">100%</span></div><div class="small">El tono puede cambiar según el navegador y el formato del audio.</div></div><div class="card"><h2>Seguimiento por página</h2><p class="small">Pulsa «Marcar esta página» mientras suena el audio. La próxima vez la página cambiará automáticamente al llegar a ese segundo.</p><div class="flex"><button class="primary" id="addMark"> Marcar esta página</button><button id="clearMarks">Borrar marcas</button></div><div id="marks" class="notes"></div><p class="small">No es detección automática de notas; es sincronización manual por páginas.</p></div><div class="card"><h2>Archivos de la biblioteca</h2><p class="small">Puedes elegir archivos que ya subiste o seleccionar otros directamente del dispositivo.</p><input id="directScore" type="file" accept=".pdf,image/*" style="width:100%;margin-bottom:8px"><input id="directAudio" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg" style="width:100%"></div></div></div></section>
 <section class="page" id="generalplayer">
  <div class="cg-shell">
-  <div class="cg-head"><div><p class="cg-kicker">BIBLIOTECA CONSORT</p><h1>Reproductor de estudio</h1><p>Repertorio general · cinco guitarras</p></div><div class="cg-art" aria-hidden="true">♫</div></div>
-  <div class="cg-now"><div id="cgCover" class="cg-cover" aria-hidden="true">♪</div><div class="cg-current"><small>REPRODUCIENDO</small><h2 id="cgTitle">Selecciona una canción</h2><p id="cgStatus" role="status" aria-live="polite">Agrega los audios generales que quieras estudiar.</p></div></div>
+  <div class="cg-head"><div><p class="cg-kicker">BIBLIOTECA CONSORT</p><h1>Audios</h1></div><div class="cg-art" aria-hidden="true">♫</div></div>
+  <div class="cg-now"><div id="cgCover" class="cg-cover" aria-hidden="true">♪</div><div class="cg-current"><small>REPRODUCIENDO</small><h2 id="cgTitle">Selecciona una canción</h2><p id="cgStatus" role="status" aria-live="polite">Elige un audio de la biblioteca.</p></div></div>
   <div class="cg-controls"><button id="cgShuffle" type="button" aria-pressed="false" title="Aleatorio">⤨</button><button id="cgPrev" type="button" title="Anterior" aria-label="Canción anterior">⏮</button><button id="cgPlay" type="button" class="cg-play" aria-label="Reproducir">▶</button><button id="cgNext" type="button" title="Siguiente" aria-label="Canción siguiente">⏭</button><button id="cgRepeat" type="button" aria-pressed="false" title="Repetir canción">↻</button></div>
   <div class="cg-progress"><span id="cgElapsed">0:00</span><input type="range" id="cgSeek" min="0" max="1000" value="0" aria-label="Posición de reproducción"><span id="cgDuration">0:00</span></div>
   <div class="cg-options"><label>Velocidad <select id="cgSpeed"><option value=".5">0,5×</option><option value=".75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option></select></label><label>Volumen <input id="cgVolume" type="range" min="0" max="1" step=".05" value="1"></label><button id="cgStudy" type="button" disabled>Ver partitura</button></div>
   <audio id="consortGeneralAudio" controls playsinline preload="metadata" style="display:block;width:100%;margin:12px 0;color-scheme:dark" aria-label="Controles de audio"></audio>
   <div class="cg-listhead"><h2>Tu biblioteca musical</h2><span id="cgCount"></span></div>
-<div class="cg-collectionbar"><button id="cgHome" type="button" aria-pressed="true">♫ Canciones</button><button id="cgFavorites" type="button" aria-pressed="false">♡ Favoritas</button><button id="cgQueue" type="button" aria-pressed="false">☰ Cola</button><button id="cgNewPlaylist" type="button">＋ Crear playlist</button></div>
+<div class="cg-collectionbar"><button id="cgCatalog" type="button" aria-pressed="true">Todos los audios</button><button id="cgHome" type="button" aria-pressed="false">Mis canciones</button><button id="cgFavorites" type="button" aria-pressed="false">♡ Favoritas</button><button id="cgQueue" type="button" aria-pressed="false">☰ Cola</button><button id="cgNewPlaylist" type="button">＋ Crear playlist</button></div>
 <div id="cgPlaylists" class="cg-playlists" aria-label="Tus playlists"></div>
 <div class="cg-viewhead"><h2 id="cgViewTitle">Mi lista de estudio</h2><div class="cg-viewactions"><button id="cgPlayAll" type="button">▶ Reproducir lista</button><button id="cgRenamePlaylist" type="button" hidden>Renombrar</button><button id="cgDeletePlaylist" type="button" hidden>Eliminar playlist</button></div></div>
 <dialog id="cgTrackMenu"><h2 id="cgMenuTitle">Opciones de canción</h2><div id="cgMenuActions" class="cg-menu-actions"></div><button id="cgMenuClose" type="button">Cerrar</button></dialog>
@@ -393,7 +393,7 @@ document.documentElement.dataset.consortRole=consortAccessRole();
 <div class="card" id="orchestraAccountSettings"><div id="consortLoginIdentity"><img src="./consorte-icon.svg?v=20261127blue" alt="" width="76" height="76"><h1>Biblioteca Consort</h1><p>Inicia sesión para acceder a la biblioteca.</p></div><h2>Cuenta de Biblioteca Consort</h2><p id="orchestraAccountRole" aria-live="polite">Inicia sesión para consultar el repertorio compartido.</p><div id="orchestraAccountMount"></div><p class="small">Privacidad: al entrar y abrir una canción se registra tu cuenta, fecha y obra consultada. Solo la cuenta administradora puede consultar este registro. No se graban conversaciones ni audio del micrófono.</p></div>
 <div class="card consort-admin-only" id="orchestraActivityPanel"><h2>Actividad de usuarios</h2><p class="small">Últimos 90 días de accesos y consultas desde esta versión. No equivale a tiempo de práctica.</p><div class="flex"><button id="orchestraActivityRefresh" type="button">Actualizar actividad</button><input id="orchestraActivitySearch" placeholder="Buscar correo o canción" aria-label="Buscar actividad"></div><p id="orchestraActivityStatus" role="status"></p><div style="overflow:auto;max-height:480px"><table id="orchestraActivityTable"><thead><tr><th>Fecha</th><th>Cuenta</th><th>Acción</th><th>Canción</th></tr></thead><tbody id="orchestraActivityRows"></tbody></table></div></div>
 <details class="card consort-admin-only" id="orchestraBackupDetails"><summary style="font-weight:750;cursor:pointer">Respaldo y datos</summary><h2>Protege tu repertorio</h2><p>Los archivos se guardan en este dispositivo y se sincronizan con tu cuenta de Biblioteca Consort al iniciar sesión. Exporta un ZIP para conservar una copia independiente. No borres los datos del navegador si quedan cambios pendientes de subir.</p><button class="primary" id="export" type="button">↓ Exportar biblioteca (ZIP)</button><p id="consorte-export-status" class="small" role="status" aria-live="polite">El ZIP incluye los archivos y carpetas del repertorio; las copias de la nube se descargarán si es necesario.</p><progress id="consorte-export-progress" max="100" value="0" hidden style="width:100%;height:13px;margin:5px 0"></progress><button id="importFolder">Subir carpeta del computador</button><button id="restoreBackup">↥ Restaurar respaldo ZIP</button><button class="primary" id="importConsorteZip" type="button">Importar ZIP de partituras y audios (organizar por canción)</button><input type="file" id="consorteZipFile" class="hidden" accept=".zip,application/zip"><p id="consorteZipStatus" class="small" role="status"></p><input id="backupFile" class="hidden" type="file" accept=".zip,application/zip"><input type="file" id="folderInput" class="hidden" webkitdirectory directory multiple></details></section>
-</div></main></div><nav class="bottomnav"><button data-page="library" class="active">▦<br>Biblioteca</button><button data-page="consortstudio">♫<br>Studio</button><button data-page="calendar">▣<br>Calendario</button><button data-page="backup">⚙<br>Configuración</button></nav>
+</div></main></div><nav class="bottomnav"><button data-page="library" class="active">▦<br>Biblioteca</button><button data-page="generalplayer">♪<br>Audios</button><button data-page="consortstudio">♫<br>Studio</button><button data-page="calendar">▣<br>Calendario</button><button data-page="backup">⚙<br>Configuración</button></nav>
 <div id="consorteEditDock" aria-label="Editor de diseño global">
 <div class="dockNav" role="navigation" aria-label="Cambiar sección mientras editas">
 <button type="button" data-dock-page="library">▦ Biblioteca</button>
@@ -438,7 +438,6 @@ window.addEventListener('message',event=>{
  window.consorteStudioSyncPending?.();
 });
 function nav(page){
- if(page==='generalplayer')page='study';
  if(consortAccessRole()==='guest')page='backup';
  if(page==='custom'||page==='planner'||page==='tablaturas')page='consortstudio';
  if(page==='consortstudio'&&!consortCanEdit())page='library';
@@ -1543,6 +1542,7 @@ $('importFolder').onclick=()=>$('folderInput').click();$('folderInput').onchange
   applyDesign();
   await refresh();
   if(widgetRoute.get('seccion')==='calendario')nav('calendar');
+  if(widgetRoute.get('seccion')==='audios')nav('generalplayer');
   if(consortCanEdit())await importSharedFiles();
   notify(consortCanEdit()?'Listo para subir archivos.':'Biblioteca de consulta');
   if(consortSavedAccount())window.consorteOrchestraSync?.();
@@ -3698,7 +3698,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 (function(){
  const el=id=>document.getElementById(id),audio=el('consortGeneralAudio');
  let currentId=null,url=null,loading=0,shuffle=false,repeat=false,list=[],pickerSelected=new Set(),isLoading=false;
- let fallbackIds=[],view='home',collection={favorites:[],playlists:[],queue:[]},playOrder=[],history=[],playlistEdit=null,playlistAddSong=null,pickerView='home',prefetchId=null;
+ let widgetPort=null;
+ let fallbackIds=[],view='catalog',collection={favorites:[],playlists:[],queue:[]},playOrder=[],history=[],playlistEdit=null,playlistAddSong=null,pickerView='home',prefetchId=null;
  const key=()=>{try{const session=JSON.parse(localStorage.getItem('consorte_cloud_session_v1')||'null');return 'consort_manual_playlist_v1:'+ (session?.user?.id||'local')}catch{return 'consort_manual_playlist_v1:local'}};
  let activeKey=key();
  function readIds(){try{const raw=localStorage.getItem(activeKey);if(raw===null)return fallbackIds.slice();const ids=JSON.parse(raw);return Array.isArray(ids)?[...new Set(ids.filter(x=>typeof x==='string'))]:[]}catch{return fallbackIds.slice()}}
@@ -3708,7 +3709,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
  function saveCollection(){try{localStorage.setItem(activeKey+':collections',JSON.stringify(collection))}catch{el('cgStatus').textContent='No se pudieron guardar las playlists.'}}
  collection=loadCollection();
  function playlist(id=view){return collection.playlists.find(p=>p.id===id)}
- function viewIds(v=view){if(v==='home')return readIds();if(v==='favorites')return collection.favorites;if(v==='queue')return collection.queue;return playlist(v)?.ids||[]}
+ function viewIds(v=view){
+  if(v==='catalog')return state.records.filter(isAudio).sort((a,b)=>title(a).localeCompare(title(b),'es')||a.name.localeCompare(b.name,'es')).map(r=>r.id);
+  if(v==='home')return readIds();if(v==='favorites')return collection.favorites;if(v==='queue')return collection.queue;return playlist(v)?.ids||[]}
  function setViewIds(ids,v=view){ids=cleanIds(ids);if(v==='home'){saveIds(ids);return}if(v==='favorites')collection.favorites=ids;else if(v==='queue')collection.queue=ids;else{const p=playlist(v);if(p)p.ids=ids}saveCollection()}
  function selectView(v){view=v;el('cgSearch').value='';draw()}
  function favorite(id){const set=new Set(collection.favorites);if(set.has(id))set.delete(id);else set.add(id);collection.favorites=[...set];saveCollection();draw()}
@@ -3717,12 +3720,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
  function removeFromView(id,v=view){setViewIds(viewIds(v).filter(x=>x!==id),v);playOrder=playOrder.filter(x=>x!==id);draw()}
  function action(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b}
  function drawCollections(){
-  for(const [id,v] of [['cgHome','home'],['cgFavorites','favorites'],['cgQueue','queue']])el(id).setAttribute('aria-pressed',String(view===v));
+  for(const [id,v] of [['cgCatalog','catalog'],['cgHome','home'],['cgFavorites','favorites'],['cgQueue','queue']])el(id).setAttribute('aria-pressed',String(view===v));
   const root=el('cgPlaylists');root.replaceChildren();
   for(const p of collection.playlists){const b=action('♫ '+p.name+' · '+p.ids.length,()=>selectView(p.id));b.setAttribute('aria-pressed',String(view===p.id));root.append(b)}
-  const p=playlist();el('cgViewTitle').textContent=view==='home'?'Mis canciones':view==='favorites'?'Favoritas':view==='queue'?'Cola de reproducción':p?.name||'Playlist';
+  const p=playlist();el('cgViewTitle').textContent=view==='catalog'?'Todos los audios':view==='home'?'Mis canciones':view==='favorites'?'Favoritas':view==='queue'?'Cola de reproducción':p?.name||'Playlist';
   el('cgRenamePlaylist').hidden=!p;el('cgDeletePlaylist').hidden=!p;
-  el('cgAddLibrary').hidden=view==='queue';el('cgUpload').hidden=view==='queue'||!consortCanEdit();
+  el('cgAddLibrary').hidden=view==='queue'||view==='catalog';el('cgUpload').hidden=view==='queue'||view==='catalog'||!consortCanEdit();
+  el('cgClear').hidden=view==='catalog';
   el('cgClear').textContent=view==='queue'?'Vaciar cola':'Vaciar lista';
  }
  function openPlaylist(editId=null,addId=null){playlistEdit=editId;playlistAddSong=addId;el('cgPlaylistDialogTitle').textContent=editId?'Renombrar playlist':'Crear playlist';el('cgPlaylistName').value=playlist(editId)?.name||'';el('cgPlaylistDialog').showModal();el('cgPlaylistName').focus()}
@@ -3735,10 +3739,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   add('Crear playlist con esta canción',()=>openPlaylist(null,r.id));
   for(const p of collection.playlists){if(!p.ids.includes(r.id))add('Agregar a '+p.name,()=>{p.ids.push(r.id);saveCollection();draw()})}
   const ids=viewIds(v),i=ids.indexOf(r.id);
-  if(i>0)add('Mover hacia arriba',()=>{const a=viewIds(v).slice();[a[i-1],a[i]]=[a[i],a[i-1]];setViewIds(a,v);draw()});
-  if(i>=0&&i<ids.length-1)add('Mover hacia abajo',()=>{const a=viewIds(v).slice();[a[i],a[i+1]]=[a[i+1],a[i]];setViewIds(a,v);draw()});
+  if(v!=='catalog'&&i>0)add('Mover hacia arriba',()=>{const a=viewIds(v).slice();[a[i-1],a[i]]=[a[i],a[i-1]];setViewIds(a,v);draw()});
+  if(v!=='catalog'&&i>=0&&i<ids.length-1)add('Mover hacia abajo',()=>{const a=viewIds(v).slice();[a[i],a[i+1]]=[a[i+1],a[i]];setViewIds(a,v);draw()});
   add('Ver partitura',()=>openLinkedPiece(r).catch(e=>{el('cgStatus').textContent=e.message}));
-  add('Quitar de esta lista',()=>removeFromView(r.id,v));el('cgTrackMenu').showModal();
+  if(v!=='catalog')add('Quitar de esta lista',()=>removeFromView(r.id,v));
+  el('cgTrackMenu').showModal();
  }
  function startList(id,v=view){
   const ids=viewIds(v).filter(id=>isAudio(state.records.find(r=>r.id===id)));
@@ -3761,13 +3766,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   el('cgTitle').textContent='Selecciona una canción';el('cgStudy').disabled=true;progress();
  }
  function draw(){
-  const nextKey=key();if(nextKey!==activeKey){activeKey=nextKey;fallbackIds=[];collection=loadCollection();view='home';playOrder=[];history=[];resetPlayer()}
+  const nextKey=key();if(nextKey!==activeKey){activeKey=nextKey;fallbackIds=[];collection=loadCollection();view='catalog';playOrder=[];history=[];resetPlayer()}
   if(currentId&&!isAudio(state.records.find(r=>r.id===currentId)))resetPlayer();
-  drawCollections();const ids=viewIds();list=ids.map(id=>state.records.find(r=>r.id===id)).filter(isAudio);
+  publishWidgetPlayback();
+  drawCollections();const ids=viewIds();const records=new Map(state.records.map(r=>[r.id,r]));list=ids.map(id=>records.get(id)).filter(isAudio);
   const q=consortStudyNormalize(el('cgSearch').value),shown=list.filter(r=>consortStudyNormalize(title(r)+' '+r.name).includes(q));
   el('cgCount').textContent=shown.length+' de '+list.length;
   const root=el('cgList');root.replaceChildren();
-  if(!shown.length){const p=document.createElement('p');p.textContent=q?'No hay coincidencias.':ids.length?'Los audios seleccionados aún no están disponibles en este dispositivo. Sincroniza tu biblioteca.':'Tu lista está vacía. Pulsa Elegir de biblioteca o Subir audios.';root.append(p)}
+  if(!shown.length){const p=document.createElement('p');p.textContent=q?'No hay coincidencias.':view==='catalog'?'Aún no hay audios disponibles.':ids.length?'Los audios seleccionados aún no están disponibles en este dispositivo. Sincroniza tu biblioteca.':'Tu lista está vacía. Pulsa Elegir de biblioteca o Subir audios.';root.append(p)}
   for(const r of shown){
    const row=document.createElement('div');row.className='cg-trackrow';
    const b=document.createElement('button');b.type='button';b.className='cg-track';b.setAttribute('aria-current',String(r.id===currentId));
@@ -3860,7 +3866,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   }catch(e){el('cgStatus').textContent='No se pudo agregar: '+e.message}finally{el('cgUpload').disabled=false}
  };
  el('cgClear').onclick=()=>{if(!viewIds().length)return;if(confirm('¿Vaciar esta lista? Los archivos originales no se eliminarán.')){setViewIds([]);if(view!=='queue')playOrder=[];draw();el('cgStatus').textContent='Lista vacía.'}};
- el('cgHome').onclick=()=>selectView('home');el('cgFavorites').onclick=()=>selectView('favorites');el('cgQueue').onclick=()=>selectView('queue');
+ el('cgCatalog').onclick=()=>selectView('catalog');el('cgHome').onclick=()=>selectView('home');el('cgFavorites').onclick=()=>selectView('favorites');el('cgQueue').onclick=()=>selectView('queue');
  el('cgNewPlaylist').onclick=()=>openPlaylist();el('cgRenamePlaylist').onclick=()=>openPlaylist(view);
  el('cgDeletePlaylist').onclick=()=>{const p=playlist();if(p&&confirm('¿Eliminar la playlist «'+p.name+'»? Los audios se conservan.')){collection.playlists=collection.playlists.filter(x=>x.id!==p.id);saveCollection();selectView('home')}};
  el('cgPlaylistCancel').onclick=()=>el('cgPlaylistDialog').close();
@@ -3885,6 +3891,20 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
  audio.addEventListener('error',()=>{if(audio.getAttribute('src'))el('cgStatus').textContent='El navegador no puede leer este audio. Comprueba el formato o vuelve a descargarlo.'});
  el('player').addEventListener('play',()=>audio.pause());
  el('cgStudy').onclick=()=>{const r=state.records.find(x=>x.id===currentId);if(r)openLinkedPiece(r).catch(e=>{el('cgStatus').textContent=e.message})};
+ function publishWidgetPlayback(){
+  if(!widgetPort)return;
+  const record=state.records.find(r=>r.id===currentId&&isAudio(r));
+  widgetPort.postMessage(JSON.stringify({type:'consort-audio/state',title:record?title(record).slice(0,120):'',playing:!!record&&!audio.paused&&!audio.ended}));
+ }
+ window.addEventListener('message',event=>{
+  if(event.origin!==location.origin||event.data!=='consort-audio/connect'||!event.ports[0])return;
+  widgetPort?.close();
+  widgetPort=event.ports[0];
+  widgetPort.onmessage=message=>{
+   if(message.data==='consort-audio/toggle'&&currentId)el('cgPlay').click();
+  };
+  publishWidgetPlayback();
+ });
  window.consortRefreshGeneralPlayer=draw;draw();
 })();
 </script>
