@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.widget.Toast;
 
 import androidx.browser.customtabs.CustomTabColorSchemeParams;
@@ -73,9 +74,25 @@ public class LibraryActivity extends Activity {
         return active != null && active.study;
     }
 
+    static boolean hasAudioSession() {
+        return active != null && active.session != null && active.channelRequested;
+    }
+
+    static void refreshFloatingWindow() {
+        if (active != null) active.updateFloatingWindow();
+    }
+
+    static void refreshFloatingPreference() {
+        if (active != null) {
+            active.publishFloatingPreference();
+            active.updateFloatingWindow();
+        }
+    }
+
     private static final class BrowserConnection extends CustomTabsServiceConnection {
         private final Context context;
         private final Uri page;
+        private final FloatingAudioWindow floating;
         private final Handler handler = new Handler(Looper.getMainLooper());
         private final Runnable fallback = this::openInBrowser;
         private LibraryActivity activity;
@@ -90,11 +107,14 @@ public class LibraryActivity extends Activity {
         private int elapsed;
         private int duration;
         private boolean study;
+        private boolean pageVisible = true;
+        private boolean ended;
 
         BrowserConnection(LibraryActivity activity, Uri page) {
             this.activity = activity;
             this.context = activity.getApplicationContext();
             this.page = page;
+            this.floating = new FloatingAudioWindow(context);
         }
 
         void open() {
@@ -131,7 +151,7 @@ public class LibraryActivity extends Activity {
         @Override
         public void onServiceDisconnected(ComponentName name) {
             session = null;
-            reportPlayback("", false, 0, 0, false);
+            reportPlayback("", false, 0, 0, false, true, false);
         }
 
         private final CustomTabsCallback callback = new CustomTabsCallback() {
@@ -148,7 +168,7 @@ public class LibraryActivity extends Activity {
                 if (event == NAVIGATION_STARTED) {
                     loaded = false;
                     channelRequested = false;
-                    reportPlayback("", false, 0, 0, false);
+                    reportPlayback("", false, 0, 0, false, true, false);
                 } else if (event == NAVIGATION_FINISHED) {
                     loaded = true;
                     connectMessaging();
@@ -159,7 +179,10 @@ public class LibraryActivity extends Activity {
             public void onMessageChannelReady(Bundle extras) {
                 String message = MiniPlayerActivity.supported(context)
                         ? "consort-audio/connect-pip" : "consort-audio/connect";
-                if (session != null) session.postMessage(message, null);
+                if (session != null && active == BrowserConnection.this) {
+                    session.postMessage(message, null);
+                    publishFloatingPreference();
+                }
             }
 
             @Override
@@ -167,11 +190,17 @@ public class LibraryActivity extends Activity {
                 if (message.length() > 1800 || active != BrowserConnection.this) return;
                 try {
                     JSONObject state = new JSONObject(message);
-                    if (!"consort-audio/state".equals(state.optString("type"))) return;
+                    String type = state.optString("type");
+                    if ("consort-audio/closed".equals(type)) {
+                        reportPlayback("", false, 0, 0, false, true, false);
+                        return;
+                    }
+                    if (!"consort-audio/state".equals(type)) return;
                     int total = Math.max(0, state.optInt("duration"));
                     int position = Math.min(total, Math.max(0, state.optInt("elapsed")));
+                    boolean visible = state.optBoolean("visible", true);
                     reportPlayback(state.optString("title"), state.optBoolean("playing"),
-                            position, total, state.optBoolean("study"));
+                            position, total, state.optBoolean("study"), visible, state.optBoolean("ended"));
                 } catch (JSONException ignored) {
                     // Ignore messages outside the playback protocol.
                 }
@@ -185,18 +214,35 @@ public class LibraryActivity extends Activity {
         }
 
         private void reportPlayback(String updatedTitle, boolean updatedPlaying,
-                int updatedElapsed, int updatedDuration, boolean updatedStudy) {
-            if (updatedTitle.equals(title) && updatedPlaying == playing
-                    && updatedElapsed == elapsed && updatedDuration == duration && updatedStudy == study) return;
+                int updatedElapsed, int updatedDuration, boolean updatedStudy, boolean visible, boolean updatedEnded) {
+            boolean playbackChanged = !updatedTitle.equals(title) || updatedPlaying != playing
+                    || updatedElapsed != elapsed || updatedDuration != duration || updatedStudy != study;
+            if (!playbackChanged && visible == pageVisible && updatedEnded == ended) return;
             title = updatedTitle;
             playing = updatedPlaying;
             elapsed = updatedElapsed;
             duration = updatedDuration;
             study = updatedStudy;
+            pageVisible = visible;
+            ended = updatedEnded;
             if (active == this) {
-                AudioWidget.refresh(context);
-                MiniPlayerActivity.refresh();
+                if (playbackChanged) {
+                    AudioWidget.refresh(context);
+                    MiniPlayerActivity.refresh();
+                }
+                updateFloatingWindow();
             }
+        }
+
+        private void publishFloatingPreference() {
+            if (session == null) return;
+            session.postMessage(Settings.canDrawOverlays(context)
+                    ? "consort-audio/auto-float-enabled" : "consort-audio/auto-float-disabled", null);
+        }
+
+        private void updateFloatingWindow() {
+            boolean blocked = MiniPlayerActivity.isOpen() || FloatingAudioSettingsActivity.isOpen();
+            floating.update(pageVisible, ended, blocked);
         }
 
         private void openInBrowser() {
@@ -222,6 +268,7 @@ public class LibraryActivity extends Activity {
 
         void close() {
             handler.removeCallbacks(fallback);
+            floating.hide();
             if (bound) context.unbindService(this);
             bound = false;
             session = null;

@@ -459,4 +459,4 @@ html[data-consort-role="guest"] #orchestraAccountSettings { border-radius: 22px;
   text-decoration: none;
 }
 .consort-float-link:hover, .consort-float-link:focus-visible { background: #5780d75c; }
-#cpFloat { grid-column: 1 / -1; margin-top: .45rem; justify-self: end; }
+#cpFloat, #cpAutoFloat { grid-column: 1 / -1; margin-top: .45rem; justify-self: end; }

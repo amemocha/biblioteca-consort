@@ -15,6 +15,12 @@
     <string name="paused">En pausa</string>
     <string name="float_audio_required">Reproduce un audio en Biblioteca Consort para abrir la ventana flotante.</string>
     <string name="float_not_enabled">Permite Imagen en imagen para Biblioteca Consort en los ajustes de Android.</string>
+    <string name="auto_float_title">Reproductor flotante de Biblioteca Consort</string>
+    <string name="auto_float_settings_unavailable">Android no pudo abrir el permiso para mostrar la ventana flotante.</string>
+    <string name="resize_floating_audio">Cambiar el tamaño de la ventana</string>
+    <string name="close_floating_audio">Cerrar la ventana</string>
+    <string name="resize_symbol">⤢</string>
+    <string name="close_symbol">×</string>
     <string name="previous_symbol">⏮</string>
     <string name="next_symbol">⏭</string>
     <string name="open_current_audio">Abrir Audios · %1$s</string>

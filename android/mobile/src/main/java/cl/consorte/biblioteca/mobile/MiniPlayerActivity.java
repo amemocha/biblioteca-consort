@@ -25,6 +25,10 @@ public class MiniPlayerActivity extends Activity {
         return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
     }
 
+    static boolean isOpen() {
+        return visiblePlayer != null;
+    }
+
     static void refresh() {
         if (visiblePlayer != null) visiblePlayer.updatePlayback();
     }
@@ -39,6 +43,7 @@ public class MiniPlayerActivity extends Activity {
         }
         setContentView(R.layout.floating_audio);
         visiblePlayer = this;
+        LibraryActivity.refreshFloatingWindow();
         updatePlayback();
         findViewById(R.id.floating_title).post(() -> {
             if (isFinishing() || isInPictureInPictureMode()) return;
@@ -102,6 +107,7 @@ public class MiniPlayerActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (visiblePlayer == this) visiblePlayer = null;
+        LibraryActivity.refreshFloatingWindow();
         super.onDestroy();
     }
 }

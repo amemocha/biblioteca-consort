@@ -39,6 +39,7 @@
       </div>
       <button type="button" class="cp-more" id="consortAudioMore" aria-label="Ajustes de audio y metrónomo" title="Ajustes de audio y metrónomo" aria-controls="cp-settings" aria-expanded="false"><span aria-hidden="true"></span></button>
       <a id="cpFloat" class="consort-float-link" hidden>Ventana flotante</a>
+      <a id="cpAutoFloat" class="consort-float-link" hidden>Ventana automática</a>
       <div class="cp-settings" id="cp-settings" hidden>
         <section class="cp-settings-audio" aria-label="Ajustes de reproducción">
           <h3>Reproducción</h3>

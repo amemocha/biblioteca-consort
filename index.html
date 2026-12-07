@@ -366,7 +366,7 @@ document.documentElement.dataset.consortRole=consortAccessRole();
   <div class="cg-now"><div class="cg-cover"><img src="./consorte-icon.svg" alt="" width="42" height="42"></div><div class="cg-current"><h2 id="cgTitle">Selecciona una canción</h2><p id="cgStatus" role="status" aria-live="polite">Elige un audio de la biblioteca.</p></div></div>
   <div class="cg-controls"><button id="cgShuffle" type="button" aria-pressed="false" title="Aleatorio">⤨</button><button id="cgPrev" type="button" title="Anterior" aria-label="Canción anterior">⏮</button><button id="cgPlay" type="button" class="cg-play" aria-label="Reproducir">▶</button><button id="cgNext" type="button" title="Siguiente" aria-label="Canción siguiente">⏭</button><button id="cgRepeat" type="button" aria-pressed="false" title="Repetir canción">↻</button></div>
   <div class="cg-progress"><span id="cgElapsed">0:00</span><input type="range" id="cgSeek" min="0" max="1000" value="0" aria-label="Posición de reproducción"><span id="cgDuration">0:00</span></div>
-  <div class="cg-options"><label>Velocidad <select id="cgSpeed"><option value=".5">0,5×</option><option value=".75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option></select></label><label>Volumen <input id="cgVolume" type="range" min="0" max="1" step=".05" value="1"></label><button id="cgStudy" type="button" disabled>Ver partitura</button><a id="cgFloat" class="consort-float-link" hidden>Ventana flotante</a></div>
+  <div class="cg-options"><label>Velocidad <select id="cgSpeed"><option value=".5">0,5×</option><option value=".75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option></select></label><label>Volumen <input id="cgVolume" type="range" min="0" max="1" step=".05" value="1"></label><button id="cgStudy" type="button" disabled>Ver partitura</button><a id="cgFloat" class="consort-float-link" hidden>Ventana flotante</a><a id="cgAutoFloat" class="consort-float-link" hidden>Ventana automática</a></div>
   <audio id="consortGeneralAudio" playsinline preload="metadata" hidden></audio>
   </section>
   <section class="cg-catalog" aria-label="Repertorio de audio">
@@ -3453,7 +3453,7 @@ function apply(value){if(!/^#[0-9a-fA-F]{6}$/.test(value))return;document.docume
 function init(){let saved;try{saved=localStorage.getItem(key)}catch(e){}apply(saved||'#7e3fb5');controls.forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('input',e=>apply(e.target.value))})}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
-</script><script defer src="./consorte-audio-sincronizado.js?v=20261207"></script>
+</script><script defer src="./consorte-audio-sincronizado.js?v=20261207-auto"></script>
 <!-- El editor de audio se encuentra exclusivamente en Consort Studio. -->
 <style id="consorteMusicFolderIconStyle">
 #library .item.folder-item .consorte-music-folder-icon{object-fit:contain!important;background:transparent!important;border-radius:10px!important;padding:0!important;box-shadow:none!important}
@@ -3640,7 +3640,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
  const el=id=>document.getElementById(id),audio=el('consortGeneralAudio'),studyPlayer=el('player');
  let currentId=null,url=null,loading=0,shuffle=false,repeat=false,list=[],pickerSelected=new Set(),isLoading=false;
  const widgetCommands=new Map([['consort-audio/toggle','cgPlay'],['consort-audio/previous','cgPrev'],['consort-audio/next','cgNext']]);
- let widgetPort=null,lastWidgetStatus='',lastWidgetElapsed=-1,widgetPlayer=audio,canFloat=false;
+ let widgetPort=null,lastWidgetStatus='',lastWidgetElapsed=-1,widgetPlayer=audio,canFloat=false,autoFloat='';
  let fallbackIds=[],view='catalog',collection={favorites:[],playlists:[],queue:[]},playOrder=[],history=[],playlistEdit=null,playlistAddSong=null,pickerView='home',prefetchId=null;
  const key=()=>{try{const session=JSON.parse(localStorage.getItem('consorte_cloud_session_v1')||'null');return 'consort_manual_playlist_v1:'+ (session?.user?.id||'local')}catch{return 'consort_manual_playlist_v1:local'}};
  let activeKey=key();
@@ -3843,13 +3843,22 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   const duration=record&&Number.isFinite(widgetPlayer.duration)?Math.ceil(widgetPlayer.duration):0;
   const elapsed=duration?Math.min(duration,Math.floor(widgetPlayer.currentTime)):0;
   const name=record?(study?(state.piece?.song||state.piece?.name||record.name):title(record)):'';
-  const message={type:'consort-audio/state',title:name.slice(0,120),playing:!!record&&!widgetPlayer.paused&&!widgetPlayer.ended,duration,study};
+  const ended=!!record&&widgetPlayer.ended;
+  const message={type:'consort-audio/state',title:name.slice(0,120),playing:!!record&&!widgetPlayer.paused&&!ended,
+   duration,study,visible:!document.hidden,ended};
   const floatLink='intent://reproductor#Intent;scheme=consort;package=cl.consorte.biblioteca.mobile;end';
   for(const [id,visible] of [['cgFloat',!study],['cpFloat',study]]){
    const link=el(id);
    if(!link)continue;
    if(canFloat&&!link.hasAttribute('href'))link.href=floatLink;
-   link.hidden=!canFloat||!visible||!record;
+   link.hidden=!canFloat||!visible||!record||autoFloat==='enabled';
+  }
+  for(const id of ['cgAutoFloat','cpAutoFloat']){
+   const link=el(id);
+   if(!link)continue;
+   if(autoFloat&&!link.hasAttribute('href'))link.href='intent://ventana-automatica#Intent;scheme=consort;package=cl.consorte.biblioteca.mobile;end';
+   link.hidden=!autoFloat;
+   link.textContent=autoFloat==='enabled'?'Ventana automática activada':'Activar ventana automática';
   }
   const status=JSON.stringify(message);
   if(status===lastWidgetStatus&&(elapsed===lastWidgetElapsed||(!force&&Math.abs(elapsed-lastWidgetElapsed)<5)))return;
@@ -3862,7 +3871,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   widgetPort?.close();
   widgetPort=event.ports[0];
   canFloat=event.data==='consort-audio/connect-pip';
+  autoFloat='';
   widgetPort.onmessage=message=>{
+   if(message.data==='consort-audio/auto-float-enabled'||message.data==='consort-audio/auto-float-disabled'){
+    autoFloat=message.data.endsWith('enabled')?'enabled':'disabled';
+    publishWidgetPlayback(true);
+    return;
+   }
    const control=widgetCommands.get(message.data);
    if(!control)return;
    if(widgetPlayer===studyPlayer&&state.audio){
@@ -3878,6 +3893,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   lastWidgetStatus='';
   publishWidgetPlayback(true);
  });
+ document.addEventListener('visibilitychange',()=>publishWidgetPlayback(true));
+ window.addEventListener('pagehide',()=>{
+  widgetPort?.postMessage(JSON.stringify({type:'consort-audio/closed'}));
+  lastWidgetStatus='';
+ });
+ window.addEventListener('pageshow',()=>publishWidgetPlayback(true));
  window.consortRefreshGeneralPlayer=draw;draw();
 })();
 </script>
@@ -3997,4 +4018,4 @@ p.addEventListener('consort-measure-seek',({detail:{time}})=>{
 p.addEventListener('timeupdate',boundary);p.addEventListener('ended',boundary);
 setInterval(()=>{if(document.hidden||!document.getElementById('study')?.classList.contains('active'))return;const k=key();if(k!==last){last=k;active=null;found=[];signature='';draw()}const s=JSON.stringify(rows());if(s!==signature){signature=s;draw()}},1500);draw();
 })();
-</script><script src="./consorte-study-musicxml.js?v=20261207-matizado"></script><script src="./consorte-bass-book.js?v=20261206"></script><link rel="stylesheet" href="./consorte-interface.css?v=20261207-audio"></body></html>
+</script><script src="./consorte-study-musicxml.js?v=20261207-matizado"></script><script src="./consorte-bass-book.js?v=20261206"></script><link rel="stylesheet" href="./consorte-interface.css?v=20261207-auto"></body></html>
