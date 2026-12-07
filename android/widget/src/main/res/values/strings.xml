@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Widget Biblioteca Consort</string>
+    <string name="library_name">Biblioteca Consort</string>
+    <string name="open_library">Biblioteca</string>
+    <string name="open_christmas">Villancicos</string>
+    <string name="widget_description">Abre la biblioteca o la carpeta Villancicos desde la pantalla de inicio.</string>
+    <string name="add_widget">Agregar a pantalla de inicio</string>
+    <string name="manual_steps">Mantén presionado un espacio vacío de la pantalla de inicio, toca Widgets y elige Biblioteca Consort.</string>
+</resources>

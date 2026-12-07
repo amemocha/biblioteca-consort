@@ -456,7 +456,21 @@ function rec(id){return state.records.find(r=>r.id===id)}
 window.consorteFindRecord=rec;
 window.consorteAllLibraryRecords=()=>state.records;
 window.consorteStudyRecord=r=>openLinkedPiece(r);
-async function refresh(){state.records=await allRecords();if(state.folder&&state.folder!==CONSORT_UNLINKED_FOLDER_ID&&!state.records.some(r=>r.id===state.folder&&r.type==='folder'))state.folder=null;rebuildFilters();renderLibrary();window.consortRefreshGeneralPlayer?.();try{$('consorte-tablature-frame')?.contentWindow?.refreshTabLibraryFiles?.()}catch(error){console.warn(error)}}
+let openVillancicosOnLoad=new URLSearchParams(location.search).get('carpeta')==='villancicos';
+async function refresh(){
+ state.records=await allRecords();
+ if(state.folder&&state.folder!==CONSORT_UNLINKED_FOLDER_ID&&!state.records.some(r=>r.id===state.folder&&r.type==='folder'))state.folder=null;
+ rebuildFilters();
+ let widgetFolder;
+ if(openVillancicosOnLoad&&consortAccessRole()!=='guest'){
+  widgetFolder=state.records.find(r=>r.type==='folder'&&r.parent==null&&r.name?.trim().toLowerCase()==='villancicos');
+  if(widgetFolder)openVillancicosOnLoad=false;
+ }
+ if(widgetFolder&&!state.folder&&consorteCurrentPage()==='library')await openRecord(widgetFolder);
+ else renderLibrary();
+ window.consortRefreshGeneralPlayer?.();
+ try{$('consorte-tablature-frame')?.contentWindow?.refreshTabLibraryFiles?.()}catch(error){console.warn(error)}
+}
 const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now()+'_'+Math.random();
 function getKind(f){if(f.type?.startsWith('audio/')||/\.(mp3|wav|ogg|m4a|aac)$/i.test(f.name))return 'audio';if(f.type?.startsWith('image/')||/\.(png|jpg|jpeg|webp)$/i.test(f.name))return 'image';if(/\.pdf$/i.test(f.name)||f.type==='application/pdf')return 'pdf';return 'other'}
 function inferInstrument(name){const x=name.toLowerCase();return ['Contrabajo','Soprano','Tenor','Alto','Bajo','General'].find(n=>x.includes(n.toLowerCase()))||''}
