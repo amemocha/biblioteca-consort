@@ -158,21 +158,32 @@ function fraction(x){return Number(x?.RealValue)}
 function buildTimeline(osmd){
  const cursor=osmd.cursor;
  cursor.reset();
- const it=iteratorOf(cursor), points=[];
- let time=0,last=0,bpm=0;
+ const it=iteratorOf(cursor), points=[], starts=new Map();
+ let time=0,last=0,bpm=0,lastMeasure=null,lastMeasureBeat=-1;
  while(!it.EndReached&&points.length<60000){
   const beat=fraction(it.CurrentEnrolledTimestamp);
   if(!Number.isFinite(beat)||beat<last-1e-8)throw Error('No se pudo resolver el orden de reproducción de la partitura');
   if(bpm)time+=(beat-last)*240/bpm;
+  const measure=it.CurrentMeasure;
+  const relative=fraction(it.CurrentRelativeInMeasureTimestamp);
+  const measureBeat=Number.isFinite(relative)?beat-relative:measure===lastMeasure?lastMeasureBeat:beat;
+  let cursorTime=time;
+  if(measure&&(measure!==lastMeasure||Math.abs(measureBeat-lastMeasureBeat)>1e-8)){
+   // El inicio de un compás puede quedar antes de su primera nota escrita.
+   cursorTime=Math.max(0,time-(beat-measureBeat)*240/(bpm||Number(it.CurrentBpm)||100));
+   if(!starts.has(measure))starts.set(measure,[]);
+   starts.get(measure).push(cursorTime);
+   lastMeasure=measure;lastMeasureBeat=measureBeat;
+  }
   last=beat;
-  bpm=Number(it.CurrentBpm||it.CurrentMeasure?.TempoInBPM)||100;
+  bpm=Number(it.CurrentBpm||measure?.TempoInBPM)||100;
   const entries=Array.from(it.CurrentVoiceEntries||[]);
-  points.push({time,beat,bpm,measure:it.CurrentMeasure?.MeasureNumber??Number(it.CurrentMeasureIndex)+1,entries});
+  points.push({time,cursorTime,beat,bpm,measure:measure?.MeasureNumber??Number(it.CurrentMeasureIndex)+1,entries});
   it.moveToNext();
  }
  if(!points.length||!it.EndReached)throw Error('Partitura sin recorrido válido');
  cursor.reset();
- return points;
+ return {timeline:points,measureStarts:starts};
 }
 
 async function renderStudyAudio(points,isCurrent){
@@ -250,7 +261,11 @@ async function playStudyScore(){
  const visible=()=>score===xmlState&&selection===studySelection&&$('study').classList.contains('active');
  const current=()=>visible()&&audioRequest===studyAudioRequest;
  const id='xml_generated_'+score.record.id+(score.section?'_'+score.section:'');
- if(state.audio?.id===id){await player.play().catch(()=>status('Pulsa Reproducir en el reproductor.'));return}
+ if(state.audio?.id===id){
+  if(score.pendingMeasure)await seekPendingMeasure(score);
+  else await player.play().catch(()=>status('Pulsa Reproducir en el reproductor.'));
+  return;
+ }
  listen.disabled=true;
  status('Generando audio desde la partitura…');
  try{
@@ -263,11 +278,67 @@ async function playStudyScore(){
   $('consortXmlScale').value=1;
   saveAlignment();
   status(score.section?'Audio de Guitarra '+score.section+' generado desde la transcripción. Revisa las notas contra el PDF.':'Audio generado desde este MusicXML.');
-  await player.play().catch(()=>status('Audio listo. Pulsa Escuchar MusicXML para reproducir.'));
+  if(score.pendingMeasure)await seekPendingMeasure(score);
+  else await player.play().catch(()=>status('Audio listo. Pulsa Escuchar MusicXML para reproducir.'));
  }catch(error){if(xmlState===score)status('No se pudo generar audio: '+error.message)}
  finally{if(xmlState===score)listen.disabled=false}
 }
 listen.onclick=playStudyScore;
+
+function measureAt(score,svg,event){
+ if(!score.host.contains(svg))return;
+ const page=score.osmd.GraphicSheet.MusicPages.find(page=>'osmdSvgPage'+page.PageNumber===svg.id);
+ const matrix=svg.getScreenCTM();
+ if(!page||!matrix)return;
+ // Una nota puede sobresalir del pentagrama. Si se tocó un símbolo,
+ // toma como referencia la línea de su propio compás.
+ const line=event.target.closest('g.vf-measure')?.querySelector(':scope > path')?.getBoundingClientRect();
+ const point=line?.width>0?new DOMPoint(line.left+line.width/2,line.top):new DOMPoint(event.clientX,event.clientY);
+ const {x,y}=point.matrixTransform(matrix.inverse());
+ for(const system of page.MusicSystems){
+  const top=system.StaffLines[0]?.Measures[0]?.stave;
+  const bottom=system.StaffLines.at(-1)?.Measures[0]?.stave;
+  if(!top||!bottom||y<top.getYForLine(0)-10||y>bottom.getYForLine(bottom.getNumLines()-1)+10)continue;
+  const measure=system.StaffLines[0].Measures.find(({stave,parentSourceMeasure})=>
+   score.measureStarts.has(parentSourceMeasure)&&stave&&x>=stave.getX()&&x<stave.getX()+stave.getWidth()
+  );
+  return measure?.parentSourceMeasure;
+ }
+}
+function seekPendingMeasure(score){
+ const measure=score.pendingMeasure;
+ if(!measure||score!==xmlState||!state.audio||view.hidden||!$('study').classList.contains('active'))return;
+ score.pendingMeasure=null;
+ if(score.key!==audioKey())readAlignment();
+ const {offset,scale}=values();
+ const starts=score.measureStarts.get(measure).map(time=>time*scale+offset);
+ // En un compás repetido, conserva la pasada más cercana al audio actual.
+ const time=Math.max(0,starts.reduce((best,t)=>Math.abs(t-player.currentTime)<Math.abs(best-player.currentTime)?t:best));
+ if(Number.isFinite(player.duration)&&time>=player.duration){
+  status('El audio seleccionado termina antes de este compás.');
+  return;
+ }
+ const request=++score.seekRequest,audio=state.audio;
+ player.dispatchEvent(new CustomEvent('consort-measure-seek',{detail:{time}}));
+ player.currentTime=time;
+ update();
+ status('Toca un compás para escuchar desde ahí.');
+ return player.play().catch(()=>{
+  if(xmlState===score&&score.seekRequest===request&&state.audio===audio)status('Pulsa Reproducir para escuchar desde el compás '+measure.MeasureNumber+'.');
+ });
+}
+function playFromMeasure(score,measure){
+ score.pendingMeasure=measure;
+ if(listen.disabled)return;
+ if(state.audio){seekPendingMeasure(score);return}
+ if(state.piece?.audioId){
+  status('Cargando el audio asociado. También puedes pulsar Escuchar MusicXML.');
+  return;
+ }
+ playStudyScore();
+}
+player.addEventListener('loadedmetadata',()=>{if(xmlState&&!listen.disabled)seekPendingMeasure(xmlState)});
+
 function scrollScore(top,left){
  const next={
   top:Math.round(Math.max(0,Math.min(top,view.scrollHeight-view.clientHeight))),
@@ -310,14 +381,18 @@ view.addEventListener('scroll',()=>{
  pauseAutoScroll();
 },{passive:true});
 view.addEventListener('pointerdown',event=>{
- if(xmlState&&event.pointerType==='mouse'&&event.button===0&&event.target.closest('.consort-xml-paper')){
-  drag={id:event.pointerId,x:event.clientX,y:event.clientY,top:view.scrollTop,left:view.scrollLeft};
- }
+ if(!xmlState)return;
+ if(!event.isPrimary){if(drag)drag.moved=true;return}
+ const svg=event.target.closest('svg[id^="osmdSvgPage"]');
+ if(event.button!==0||!svg||!xmlState.host.contains(svg))return;
+ drag={id:event.pointerId,x:event.clientX,y:event.clientY,top:view.scrollTop,left:view.scrollLeft,svg,score:xmlState};
 });
 view.addEventListener('pointermove',event=>{
  if(!drag||event.pointerId!==drag.id)return;
- if(!(event.buttons&1)){drag=null;view.classList.remove('consort-xml-dragging');return}
  const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+ if(Math.hypot(dx,dy)>=5)drag.moved=true;
+ if(event.pointerType!=='mouse')return;
+ if(!(event.buttons&1)){drag=null;view.classList.remove('consort-xml-dragging');return}
  if(!drag.active&&Math.hypot(dx,dy)<4)return;
  if(!drag.active){
   drag.active=true;
@@ -328,9 +403,15 @@ view.addEventListener('pointermove',event=>{
  view.scrollLeft=drag.left-dx;
  view.scrollTop=drag.top-dy;
 });
-for(const event of ['pointerup','pointercancel','lostpointercapture'])view.addEventListener(event,()=>{
- drag=null;
- view.classList.remove('consort-xml-dragging');
+for(const type of ['pointerup','pointercancel','lostpointercapture'])view.addEventListener(type,event=>{
+ if(drag?.id!==event.pointerId)return;
+ const gesture=drag;
+ drag=null;view.classList.remove('consort-xml-dragging');
+ if(type!=='pointerup'||gesture.active||gesture.moved||gesture.score!==xmlState||
+   Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)>=5||
+   Math.abs(view.scrollTop-gesture.top)>2||Math.abs(view.scrollLeft-gesture.left)>2)return;
+ const measure=measureAt(gesture.score,gesture.svg,event);
+ if(measure)playFromMeasure(gesture.score,measure);
 });
 function locateCursor(){
  follow.checked=true;
@@ -430,7 +511,7 @@ function sync(){
  let lo=0,hi=x.timeline.length;
  while(lo<hi){
   const mid=(lo+hi)>>1;
-  if(x.timeline[mid].time<=t+0.015)lo=mid+1;
+  if(x.timeline[mid].cursorTime<=t+0.015)lo=mid+1;
   else hi=mid;
  }
  const target=Math.max(0,lo-1);
@@ -464,14 +545,14 @@ chooseScore=async function(r,selection=studySelection,voiceOverride){
   cursorsOptions:[{type:1,color:'#1664e8',alpha:1,follow:false}]
  });
  await loadStudyScore(osmd,source);if(token!==generation||selection!==studySelection||request!==studyScoreRequest){osmd.clear();return}
- const score={host,osmd,record:ready,section,desktopZoom:voices.length&&!section?0.85:1,index:-1,key:null};
+ const score={host,osmd,record:ready,section,desktopZoom:voices.length&&!section?0.85:1,index:-1,key:null,seekRequest:0};
  layoutStudyScore(score);
  voiceSelect.replaceChildren(new Option('Partitura completa',''),...voices.map(name=>new Option('Guitarra '+name,name)));
  voiceSelect.value=section||'';
  $('consortXmlVoiceControl').hidden=!voices.length;
- score.timeline=buildTimeline(osmd);state.score=ready;state.marks=[];renderMarks();xmlState=score;for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=true;$('pageLabel').textContent='MusicXML';readAlignment();listen.disabled=false;chooseMusicXml.hidden=true;
+ Object.assign(score,buildTimeline(osmd));state.score=ready;state.marks=[];renderMarks();xmlState=score;for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=true;$('pageLabel').textContent='MusicXML';readAlignment();listen.disabled=false;chooseMusicXml.hidden=true;
  if(section)$('scoreName').textContent='Guitarra '+section+' · Transcripción MusicXML';
- status(state.audio?'El cursor sigue el audio seleccionado. También puedes escuchar el audio generado desde este MusicXML.':voices.length&&!section?'Elige una voz para ver solo su partitura.':'Pulsa Escuchar MusicXML para seguir esta partitura.');update();if(!player.paused&&!raf)raf=requestAnimationFrame(frame);
+ status(voices.length&&!section?'Toca un compás para escuchar desde ahí o elige una voz.':'Toca un compás para escuchar desde ahí.');update();if(!player.paused&&!raf)raf=requestAnimationFrame(frame);
  }catch(e){if(token===generation&&selection===studySelection){view.textContent='No se pudo mostrar MusicXML: '+e.message;status('Puedes seleccionar un PDF y seguir utilizando las marcas manuales.')}throw e}
 };
 const oldOpen=openLinkedPiece;
