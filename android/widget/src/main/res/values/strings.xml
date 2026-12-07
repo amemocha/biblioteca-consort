@@ -4,7 +4,19 @@
     <string name="library_name">Biblioteca Consort</string>
     <string name="open_library">Biblioteca</string>
     <string name="open_christmas">Villancicos</string>
-    <string name="widget_description">Abre la biblioteca o la carpeta Villancicos desde la pantalla de inicio.</string>
-    <string name="add_widget">Agregar a pantalla de inicio</string>
-    <string name="manual_steps">Mantén presionado un espacio vacío de la pantalla de inicio, toca Widgets y elige Biblioteca Consort.</string>
+    <string name="open_calendar">Calendario</string>
+    <string name="variant_library">Biblioteca breve</string>
+    <string name="variant_christmas">Villancicos</string>
+    <string name="variant_duo">Biblioteca y Villancicos</string>
+    <string name="variant_rehearsal">Panel de ensayo</string>
+    <string name="widget_description">Elige un widget para agregarlo a la pantalla de inicio.</string>
+    <string name="description_library">Abre Biblioteca Consort.</string>
+    <string name="description_christmas">Abre la carpeta Villancicos.</string>
+    <string name="description_duo">Abre Biblioteca Consort o la carpeta Villancicos.</string>
+    <string name="description_rehearsal">Accesos a Biblioteca, Villancicos y Calendario.</string>
+    <string name="add_library">Biblioteca breve · 2 × 1</string>
+    <string name="add_christmas">Villancicos · 2 × 2</string>
+    <string name="add_duo">Biblioteca y Villancicos · 4 × 2</string>
+    <string name="add_rehearsal">Panel de ensayo · 4 × 3</string>
+    <string name="manual_steps">También puedes mantener presionado un espacio vacío de la pantalla de inicio, tocar Widgets y buscar Widget Biblioteca Consort.</string>
 </resources>

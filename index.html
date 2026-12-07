@@ -456,7 +456,8 @@ function rec(id){return state.records.find(r=>r.id===id)}
 window.consorteFindRecord=rec;
 window.consorteAllLibraryRecords=()=>state.records;
 window.consorteStudyRecord=r=>openLinkedPiece(r);
-let openVillancicosOnLoad=new URLSearchParams(location.search).get('carpeta')==='villancicos';
+const widgetRoute=new URLSearchParams(location.search);
+let openVillancicosOnLoad=widgetRoute.get('carpeta')==='villancicos';
 async function refresh(){
  state.records=await allRecords();
  if(state.folder&&state.folder!==CONSORT_UNLINKED_FOLDER_ID&&!state.records.some(r=>r.id===state.folder&&r.type==='folder'))state.folder=null;
@@ -1536,7 +1537,20 @@ $('removeDecorations').onclick=()=>{if(confirm('¿Eliminar todas las imágenes d
 applyVisual();
 $('importFolder').onclick=()=>$('folderInput').click();$('folderInput').onchange=async e=>{let files=[...e.target.files];for(const f of files){let parts=(f.webkitRelativePath||f.name).split('/');let parent=null;for(const segment of parts.slice(0,-1)){let existing=state.records.find(r=>r.type==='folder'&&r.parent===parent&&r.name===segment);if(!existing){existing={id:uid(),type:'folder',parent,name:segment,created:Date.now()};await putRecord(existing);state.records.push(existing)}parent=existing.id}await upload([f],parent)}await refresh();e.target.value=''};
 // El exportador ZIP completo se registra después de cargar JSZip (consorte-patches).
-(async()=>{try{db=await openDB();applyDesign();await refresh();if(consortCanEdit())await importSharedFiles();notify(consortCanEdit()?'Listo para subir archivos.':'Biblioteca de consulta');if(consortSavedAccount())window.consorteOrchestraSync?.()}catch(e){notify('Error al iniciar el almacenamiento: '+e.message);alert('No se pudo iniciar la biblioteca en este navegador. Intenta abrirla desde un servidor HTTPS o Chrome actualizado.')}})();
+(async()=>{
+ try{
+  db=await openDB();
+  applyDesign();
+  await refresh();
+  if(widgetRoute.get('seccion')==='calendario')nav('calendar');
+  if(consortCanEdit())await importSharedFiles();
+  notify(consortCanEdit()?'Listo para subir archivos.':'Biblioteca de consulta');
+  if(consortSavedAccount())window.consorteOrchestraSync?.();
+ }catch(e){
+  notify('Error al iniciar el almacenamiento: '+e.message);
+  alert('No se pudo iniciar la biblioteca en este navegador. Intenta abrirla desde un servidor HTTPS o Chrome actualizado.');
+ }
+})();
 </script><script>/*!
 
 JSZip v3.10.1 - A JavaScript class for generating and reading zip files

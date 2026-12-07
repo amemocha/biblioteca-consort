@@ -14,13 +14,40 @@
         <receiver
             android:name=".ConsortWidget"
             android:exported="false"
-            android:label="@string/library_name">
+            android:label="@string/variant_duo">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/consort_widget" />
+        </receiver>
+        <receiver
+            android:name=".ConsortWidget$Library"
+            android:exported="false"
+            android:label="@string/variant_library">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/library_widget" />
+        </receiver>
+        <receiver
+            android:name=".ConsortWidget$Christmas"
+            android:exported="false"
+            android:label="@string/variant_christmas">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/christmas_widget" />
+        </receiver>
+        <receiver
+            android:name=".ConsortWidget$Rehearsal"
+            android:exported="false"
+            android:label="@string/variant_rehearsal">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/rehearsal_widget" />
         </receiver>
     </application>
 </manifest>

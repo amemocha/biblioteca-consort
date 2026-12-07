@@ -33,18 +33,41 @@
             android:text="@string/widget_description"
             android:textColor="@color/navy"
             android:textSize="16sp" />
-        <Button
-            android:id="@+id/add_widget"
+        <LinearLayout
+            android:id="@+id/widget_choices"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:background="@drawable/widget_action"
-            android:minHeight="48dp"
-            android:padding="12dp"
-            android:text="@string/add_widget"
-            android:textAllCaps="false"
-            android:textColor="@color/ivory"
-            android:textSize="16sp" />
+            android:orientation="vertical">
+            <Button
+                android:id="@+id/add_library"
+                style="@style/WidgetChoice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/add_library" />
+            <Button
+                android:id="@+id/add_christmas"
+                style="@style/WidgetChoice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/widget_christmas"
+                android:text="@string/add_christmas" />
+            <Button
+                android:id="@+id/add_duo"
+                style="@style/WidgetChoice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/add_duo" />
+            <Button
+                android:id="@+id/add_rehearsal"
+                style="@style/WidgetChoice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/add_rehearsal" />
+        </LinearLayout>
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -23,34 +23,18 @@
         android:orientation="horizontal">
         <Button
             android:id="@+id/open_library"
+            style="@style/WidgetButton"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginEnd="8dp"
             android:layout_weight="1"
-            android:background="@drawable/widget_action"
-            android:gravity="center"
-            android:maxLines="1"
-            android:minWidth="0dp"
-            android:padding="0dp"
-            android:text="@string/open_library"
-            android:textAllCaps="false"
-            android:textColor="@color/ivory"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            android:text="@string/open_library" />
         <Button
             android:id="@+id/open_christmas"
+            style="@style/WidgetButton"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:background="@drawable/widget_action"
-            android:gravity="center"
-            android:maxLines="1"
-            android:minWidth="0dp"
-            android:padding="0dp"
-            android:text="@string/open_christmas"
-            android:textAllCaps="false"
-            android:textColor="@color/ivory"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            android:text="@string/open_christmas" />
     </LinearLayout>
 </LinearLayout>

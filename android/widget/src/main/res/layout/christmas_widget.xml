@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_christmas">
+    <Button
+        android:id="@+id/open_christmas"
+        style="@style/WidgetButton"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_christmas"
+        android:drawablePadding="4dp"
+        android:drawableTop="@drawable/widget_tree"
+        android:paddingTop="15dp"
+        android:paddingBottom="8dp"
+        android:text="@string/open_christmas" />
+</FrameLayout>

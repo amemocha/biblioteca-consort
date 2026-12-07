@@ -7,6 +7,11 @@ on:
       - 'android/**'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
+    inputs:
+      widget_release:
+        description: 'Etiqueta para publicar el widget en Releases. Vacía para solo compilar.'
+        type: string
+        default: ''
 
 jobs:
   build:
@@ -77,3 +82,27 @@ jobs:
           name: Biblioteca-Consort-Widget-APK
           path: android/widget/build/outputs/apk/debug/widget-debug.apk
           if-no-files-found: error
+
+  publish-widget:
+    name: Publicar APK del widget
+    needs: build
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.widget_release != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Descargar el APK compilado
+        uses: actions/download-artifact@v4
+        with:
+          name: Biblioteca-Consort-Widget-APK
+      - name: Crear la descarga en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WIDGET_RELEASE: ${{ inputs.widget_release }}
+        shell: bash
+        run: |
+          mv widget-debug.apk Biblioteca-Consort-Widget.apk
+          gh release create --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Widget Biblioteca Consort para Android" \
+            --notes "Cuatro widgets para la pantalla de inicio. Instala el APK, abre Widget Biblioteca Consort y toca el tamaño que quieras agregar. Android 8 o posterior." \
+            -- "$WIDGET_RELEASE" Biblioteca-Consort-Widget.apk
