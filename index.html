@@ -160,10 +160,6 @@ html[data-consort-role="guest"] #backup{display:block!important}
 html[data-consort-role="guest"] #cloud-sync-now{display:none!important}
 html:not([data-consort-role="admin"]) :is(#launchEditorAnywhere,#toggleVisualEditor,#visualEditor,#editorApply,#editorOpen,#studioAudioSection){display:none!important}
 #orchestraSyncNotice{font-size:13px;padding:7px 0;color:inherit}
-#orchestraActivityTable{width:100%;border-collapse:collapse;font-size:13px}
-#orchestraActivityTable th,#orchestraActivityTable td{padding:8px;text-align:left;border-bottom:1px solid #9994;overflow-wrap:anywhere}
-#orchestraActivityTable td:first-child{white-space:nowrap}
-#orchestraActivityPanel{overflow:hidden}
 #orchestraAccountRole{font-weight:750}
 #orchestraAccountSettings #consorte-cloud-panel{margin:0;max-width:100%;box-shadow:none}
 </style>
@@ -395,7 +391,6 @@ document.documentElement.dataset.consortRole=consortAccessRole();
 </div></div></div></section>
 <section class="page" id="backup"><h1>Configuración</h1>
 <div class="card" id="orchestraAccountSettings"><div id="consortLoginIdentity"><img src="./consorte-icon.svg?v=20261127blue" alt="" width="76" height="76"><h1>Biblioteca Consort</h1><p>Inicia sesión para acceder a la biblioteca.</p></div><h2>Cuenta de Biblioteca Consort</h2><p id="orchestraAccountRole" aria-live="polite">Inicia sesión para consultar el repertorio compartido.</p><div id="orchestraAccountMount"></div><p class="small">Privacidad: al entrar y abrir una canción se registra tu cuenta, fecha y obra consultada. Solo la cuenta administradora puede consultar este registro. No se graban conversaciones ni audio del micrófono.</p></div>
-<div class="card consort-admin-only" id="orchestraActivityPanel"><h2>Actividad de usuarios</h2><p class="small">Últimos 90 días de accesos y consultas desde esta versión. No equivale a tiempo de práctica.</p><div class="flex"><button id="orchestraActivityRefresh" type="button">Actualizar actividad</button><input id="orchestraActivitySearch" placeholder="Buscar correo o canción" aria-label="Buscar actividad"></div><p id="orchestraActivityStatus" role="status"></p><div style="overflow:auto;max-height:480px"><table id="orchestraActivityTable"><thead><tr><th>Fecha</th><th>Cuenta</th><th>Acción</th><th>Canción</th></tr></thead><tbody id="orchestraActivityRows"></tbody></table></div></div>
 <details class="card consort-admin-only" id="orchestraBackupDetails"><summary style="font-weight:750;cursor:pointer">Respaldo y datos</summary><h2>Protege tu repertorio</h2><p>Los archivos se guardan en este dispositivo y se sincronizan con tu cuenta de Biblioteca Consort al iniciar sesión. Exporta un ZIP para conservar una copia independiente. No borres los datos del navegador si quedan cambios pendientes de subir.</p><button class="primary" id="export" type="button">↓ Exportar biblioteca (ZIP)</button><p id="consorte-export-status" class="small" role="status" aria-live="polite">El ZIP incluye los archivos y carpetas del repertorio; las copias de la nube se descargarán si es necesario.</p><progress id="consorte-export-progress" max="100" value="0" hidden style="width:100%;height:13px;margin:5px 0"></progress><button id="importFolder">Subir carpeta del computador</button><button id="restoreBackup">↥ Restaurar respaldo ZIP</button><button class="primary" id="importConsorteZip" type="button">Importar ZIP de partituras y audios (organizar por canción)</button><input type="file" id="consorteZipFile" class="hidden" accept=".zip,application/zip"><p id="consorteZipStatus" class="small" role="status"></p><input id="backupFile" class="hidden" type="file" accept=".zip,application/zip"><input type="file" id="folderInput" class="hidden" webkitdirectory directory multiple></details></section>
 </div></main></div><nav class="bottomnav"><button data-page="library" class="active" aria-current="page"><span aria-hidden="true">▦</span>Biblioteca</button><button data-page="generalplayer"><span aria-hidden="true">♪</span>Audios</button><button data-page="consortstudio"><span aria-hidden="true">♫</span>Studio</button><button data-page="calendar"><span aria-hidden="true">▣</span>Calendario</button><button data-page="backup"><span aria-hidden="true">⚙</span>Configuración</button></nav>
 <div id="consorteEditDock" aria-label="Editor de diseño global">
@@ -1109,7 +1104,6 @@ async function openLinkedPiece(r){
  if(!r||r.type!=='file')return;
  const selection=++studySelection;
  r=rec(r.id)||r;
- window.consorteLogSong?.(r);
  clearStudySelection();
  $('consortGeneralAudio')?.pause();
  nav('study');
@@ -1325,7 +1319,6 @@ async function chooseScore(r,selection=studySelection){
  const request=++studyScoreRequest;
  r=await window.consorteEnsureCloudFile?.(r)||r;
  if(selection!==studySelection||request!==studyScoreRequest)return;
- window.consorteLogSong?.(r);
  if(!(r.blob instanceof Blob))throw Error('Partitura no disponible');
  $('tabView').hidden=true;$('scoreview').hidden=false;
  resetScore();state.score=r;state.scoreUrl=URL.createObjectURL(r.blob);
@@ -1461,7 +1454,6 @@ async function chooseAudio(r,selection=studySelection,playbackBlob=null){
  const request=++studyAudioRequest;
  r=await window.consorteEnsureCloudFile?.(r)||r;
  if(selection!==studySelection||request!==studyAudioRequest)return;
- window.consorteLogSong?.(r);
  if(!(r.blob instanceof Blob))throw Error('Audio no disponible');
  $('player').pause();if(state.audioUrl)URL.revokeObjectURL(state.audioUrl);
  window.consorteStudyAudioMix?.clear();
@@ -2577,33 +2569,6 @@ async function api(path,options={}){
  let res=await request();if(res.status===401&&await validateSession(true))res=await request();
  if(!res.ok){const body=await res.text();throw Error('Nube '+res.status+': '+body.slice(0,200))}return res;
 }
-let visitLogged=false,activityRows=[],activityNames=new Map(),lastViewed=new Map();
-async function logActivity(event,record_id=null){
- if(!session||session.user?.id===CONSORT_ADMIN_ID||!navigator.onLine)return false;
- try{await api('/rest/v1/consorte_orchestra_activity',{method:'POST',headers:{'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({event,record_id})});return true}catch(e){console.warn('No se registró la actividad',e.message);return false}
-}
-window.consorteLogSong=r=>{
- if(!r||r.type!=='file'||!session||session.user?.id===CONSORT_ADMIN_ID)return;
- const key=r.song||r.id,now=Date.now();if(now-(lastViewed.get(key)||0)<30000)return;lastViewed.set(key,now);
- logActivity('song',r.id).then(ok=>{if(!ok)lastViewed.delete(key)});
-};
-function drawActivity(){
- const q=$c('orchestraActivitySearch').value.toLocaleLowerCase('es'),body=$c('orchestraActivityRows');body.replaceChildren();
- const rows=activityRows.filter(r=>(r.email+' '+(activityNames.get(r.record_id)||'')+' '+r.event).toLocaleLowerCase('es').includes(q));
- for(const r of rows){const tr=document.createElement('tr');for(const value of [new Date(r.created_at).toLocaleString('es-CL'),r.email,r.event==='visit'?'Acceso':'Consulta',r.record_id?(activityNames.get(r.record_id)||'Archivo retirado'):'—']){const td=document.createElement('td');td.textContent=value;tr.append(td)}body.append(tr)}
- $c('orchestraActivityStatus').textContent=rows.length+' registros mostrados · '+new Set(rows.map(r=>r.user_id)).size+' cuentas';
-}
-async function loadActivity(){
- if(session?.user?.id!==CONSORT_ADMIN_ID)return;
- $c('orchestraActivityStatus').textContent='Cargando actividad…';
- try{const since=new Date(Date.now()-90*86400000).toISOString();
- const [rows,items]=await Promise.all([api('/rest/v1/consorte_orchestra_activity?select=user_id,email,event,record_id,created_at&created_at=gte.'+encodeURIComponent(since)+'&order=created_at.desc&limit=1000').then(r=>r.json()),remoteList()]);
- activityRows=rows;activityNames=new Map(items.map(r=>[r.id,r.metadata?.song||r.metadata?.name||r.id]));drawActivity();
- }catch(e){$c('orchestraActivityStatus').textContent='No se pudo consultar: '+e.message}
-}
-$c('orchestraActivityRefresh').onclick=loadActivity;
-$c('orchestraActivitySearch').oninput=drawActivity;
-document.querySelectorAll('[data-page="backup"]').forEach(b=>b.addEventListener('click',()=>{if(consortCanEdit())loadActivity()}));
 function pathFor(rec){
  const id=String(rec.id).replace(/[^A-Za-z0-9_-]/g,'_');
  const extension=String(rec.name||'').match(/\.([A-Za-z0-9]{1,12})$/);
@@ -3089,7 +3054,6 @@ async function synchronizeAll(){
    const uploaded=await pushExisting();
    const received=await pull();
    const settings=await syncAccountPreferences();
-   if(!visitLogged&&session?.user?.id!==CONSORT_ADMIN_ID&&!received?.error){visitLogged=await logActivity('visit');}
    const result={pull:received||{},push:uploaded||{},settings:settings||{}};
    const incomplete=result.pull.error||result.push.error||result.settings.error||result.pull.failed||result.push.failed||result.push.pending;
    if(incomplete){
@@ -3753,7 +3717,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
  }
  async function play(id){
   const r=state.records.find(x=>x.id===id&&isAudio(x));if(!r)return;
-  window.consorteLogSong?.(r);
   if(currentId===id&&isLoading)return;
   if(currentId===id&&url&&audio.getAttribute('src')&&!audio.error){startPlayback(loading);return}
   if(currentId&&currentId!==id)history.push(currentId);
