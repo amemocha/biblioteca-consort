@@ -145,8 +145,8 @@ body:has(#consorteEditDock.active) #resizeHandle{z-index:11999!important;bottom:
  background:#fff;box-shadow:none;
 }
 #scoreview{overscroll-behavior-y:contain;scroll-behavior:auto}
-</style><link rel="stylesheet" href="./consorte-studio-native.css?v=20261123native5">
-<link rel="stylesheet" href="./consorte-studio-xml-composer.css?v=20261123xml3">
+</style>
+
 <link rel="stylesheet" href="./consorte-audio-editor.css?v=2">
 <style id="consort-orchestra-access">
 html:not([data-consort-role="admin"]) .consort-admin-only,
@@ -187,7 +187,7 @@ document.documentElement.dataset.consortRole=consortAccessRole();
 .consort-xml-phone-paper{max-width:none}
 .consort-xml-phone-paper img[id^="cursorImg-"]{min-width:var(--consort-xml-cursor-width,2.5px)}
 </style>
-</head><body><div class="app"><aside class="sidebar"><div class="logos"><img id="logA" alt=""><img id="logB" alt=""><strong class="library-brand">Biblioteca Consort</strong></div><button class="nav active" data-page="library">▦ Biblioteca</button><button class="nav" data-page="generalplayer">♪ Audios</button><button class="nav" data-page="consortstudio">♫ Consort Studio</button><button class="nav" data-page="calendar">▣ Calendario</button><button class="nav" data-page="backup">⚙ Configuración</button></aside><main class="main"><header class="top"><div class="consort-header-navigation" role="navigation" aria-label="Navegación"><button id="consortNavBack" type="button" title="Carpeta anterior" aria-label="Atrás">←</button><button id="consortNavForward" type="button" title="Adelante" aria-label="Adelante">→</button></div><strong>Biblioteca Consort</strong><img id="headerLogo" alt="Biblioteca Consort"></header><div class="content">
+</head><body><div class="app"><aside class="sidebar"><div class="logos"><img id="logA" alt=""><img id="logB" alt=""><strong class="library-brand">Biblioteca Consort</strong></div><button class="nav active" data-page="library">▦ Biblioteca</button><button class="nav" data-page="generalplayer">♪ Audios</button><button class="nav" data-page="calendar">▣ Calendario</button><button class="nav" data-page="backup">⚙ Configuración</button></aside><main class="main"><header class="top"><div class="consort-header-navigation" role="navigation" aria-label="Navegación"><button id="consortNavBack" type="button" title="Carpeta anterior" aria-label="Atrás">←</button><button id="consortNavForward" type="button" title="Adelante" aria-label="Adelante">→</button></div><strong>Biblioteca Consort</strong><img id="headerLogo" alt="Biblioteca Consort"></header><div class="content">
 <section class="page active" id="library">
 <div class="library-masthead"><div><h1>Biblioteca Consort</h1><p>Partituras y audios</p></div><img class="library-mark" src="./consorte-icon.svg" alt="" width="72" height="72"></div><p id="orchestraSyncNotice" role="status" aria-live="polite">Conectando con el repertorio compartido…</p><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0 16px"><button id="printLibraryScore" type="button" style="background:#fff;color:#202020;border:2px solid #333;font-size:16px;font-weight:800;padding:13px 20px;box-shadow:0 2px 8px #0002">🖨 IMPRIMIR PARTITURA</button><span class="small">Selecciona cualquier partitura PDF o imagen para imprimirla completa.</span></div><p class="sub">Organiza canciones, carpetas, partituras y audios. Toca un archivo para abrirlo.</p><div class="card"><div class="flex" id="consortSearchRow"><input class="fill" id="search" placeholder="Buscar canción o carpeta…" aria-label="Buscar canciones o carpetas"><details id="consortLibraryMenu"><summary aria-label="Opciones de biblioteca" title="Más opciones">⋯</summary><div id="consortLibraryMenuContent"></div></details><details id="libraryFilters"><summary>Filtros</summary><div class="library-filter-grid"><select id="instrumentFilter" aria-label="Filtrar guitarra"><option value="">Todas las guitarras</option><option>Soprano</option><option>Alto</option><option>Tenor</option><option>Bajo</option><option>Contrabajo</option><option>General</option></select><select id="typeFilter" aria-label="Filtrar por tipo de archivo"><option value="">Todos los archivos</option><option value="audio">Audios</option><option value="score">Partituras</option></select><select id="songFilter" aria-label="Filtrar por canción"><option value="">Todas las canciones</option></select><select id="categoryFilter" aria-label="Filtrar por categoría"><option value="">Todas las categorías</option></select><label class="small" style="display:flex;align-items:center;gap:5px"><input type="checkbox" id="groupBySong"> Agrupar por canción</label></div></details></div><div id="folderLocation" role="status" style="font-weight:700;margin:8px 0"></div><div id="consort-folder-duplicate-report" hidden style="margin:8px 0;padding:12px;background:#f7f1ff;border:1px solid #bca4d9;border-radius:12px"></div><div id="consort-cloud-folder-info" style="margin:10px 0;padding:12px 14px;border:1px solid #b9a2db;background:#f7f3ff;color:#3b2862;border-radius:12px;font-size:14px"><strong>Carpetas de la nube</strong> · Se recuperan al iniciar sesión. <button type="button" id="consort-cloud-recovery-shortcut" style="margin-left:8px;background:#6745a1;color:white">Verificar y recuperar carpetas</button><span id="consort-cloud-folder-info-status" style="display:block;font-size:12px;margin-top:5px"></span></div><div class="flex" id="folderNavigation" hidden style="gap:10px;margin:12px 0;flex-wrap:wrap"><button class="primary" id="backToLibraryHome" type="button" style="background:#8b522e;color:white;font-weight:750;font-size:15px;padding:12px 18px">← Volver al inicio</button><button id="backToParentFolder" type="button" style="font-size:14px;padding:11px 16px">↑ Carpeta anterior</button></div><div class="tree" id="breadcrumbs"></div><div class="flex"><button id="undoLastLibraryAction" disabled type="button">↶ Deshacer última acción</button><button id="consort-check-duplicate-folders" type="button">Revisar carpetas duplicadas</button><button id="selectLibraryFolders" type="button">☑ Seleccionar archivos y carpetas</button><button id="selectAllLibraryFolders" type="button" hidden>☑ Seleccionar todos los visibles</button><button id="clearSelectedLibraryFolders" type="button" hidden>Deseleccionar todas</button><label id="folderSizeControls" hidden style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-weight:700">Tamaño de carpetas <select id="folderSizeChoice" aria-label="Tamaño de carpetas"><option value="small">Pequeño</option><option value="normal" selected>Normal</option><option value="large">Grande</option><option value="extra">Muy grande</option></select><button id="sizeSelectedFolders" type="button">Aplicar a seleccionadas</button><button id="sizeAllFolders" type="button">Aplicar a todas</button></label><button id="moveSelectedFolders" type="button" class="primary" hidden>Mover seleccionados (0)</button><button id="deleteSelectedFolders" type="button" class="danger" hidden>Eliminar seleccionados (0)</button><button id="cancelFolderSelection" type="button" hidden>Cancelar selección</button><button class="primary" id="newFolder">＋ Nueva carpeta</button><button class="primary" id="organizeSongs" type="button" style="background:#8b522e;color:#fff;font-weight:750">↪ Organizar canciones en carpetas</button><button id="pickFiles">↑ Elegir archivos</button><span class="small">PDF, imágenes, MP3, WAV, MusicXML</span></div><div class="drop" id="drop"> Arrastra archivos aquí o toca para seleccionarlos</div><input class="hidden" type="file" multiple id="fileInput" accept=".pdf,.mp3,.wav,.ogg,.m4a,.aac,.musicxml,.xml,.mxl,.png,.jpg,.jpeg,.webp,audio/*,image/*,application/pdf"><p id="uploadStatus" class="status" role="status"></p></div><div class="library-view-toolbar" aria-label="Forma de mostrar los archivos">
  <span class="view-label">Ver archivos como:</span>
@@ -202,126 +202,6 @@ document.documentElement.dataset.consortRole=consortAccessRole();
 <div><h1 style="margin:0 0 3px">Calendario</h1><p class="sub" style="margin:0">Calendario mensual con fondo blanco, feriados y recordatorios.</p></div>
 <a href="https://calendario-consorte.onrender.com/?theme=white" target="_blank" rel="noopener noreferrer" class="primary" style="display:inline-block;text-decoration:none;border-radius:9px;padding:9px 14px">Pantalla completa ↗</a></div>
 <iframe id="consorte-calendar-frame" title="Calendario con feriados y recordatorios" src="https://calendario-consorte.onrender.com/?theme=white" loading="lazy" style="display:block;width:100%;height:calc(100dvh - 195px);min-height:670px;border:1px solid #dedede;border-radius:12px;background:#ffffff"></iframe>
-</section>
-<section class="page" id="consortstudio">
-<div id="consortStudioMount" class="consort-studio-native-content" aria-label="Consort Studio integrado"><div class="studio-header"><div class="header-inner"><div class="brand-kicker">CONSORT STUDIO</div><div class="build-version">Versión 2026.11.23-14 · Studio integrado y tablaturas corregidas</div><h1>Tu música, a tu manera.</h1><p>Importa tu partitura, ajusta cada instrumento y crea el audio que necesitas.</p></div></div><div class="studio-native-main">
-<section class="card project-library" id="cs-library">
-<div class="library-head"><div><div class="eyebrow">TU ESPACIO DE TRABAJO</div><h2>Mis proyectos</h2>
-<p class="small">Abre tus partituras guardadas para seguir editando instrumentos, volumen y tono.</p></div>
-<span id="projectCounter" class="library-counter">0 proyectos</span></div>
-<div id="projectsList" class="project-list"><p class="small">Buscando proyectos guardados…</p></div>
-<p class="small">Se guardan automáticamente en este navegador, incluyendo el volumen, los instrumentos y los semitonos. En otros dispositivos no aparecerán y, al abrirlos, el audio se debe generar otra vez.</p>
-</section>
-
-
-<section class="card" id="pdfOmrSection" aria-labelledby="pdfOmrHeading" style="scroll-margin-top:14px">
- <div class="eyebrow">PDF A PARTITURA DIGITAL</div>
- <h2 id="pdfOmrHeading">Convertir PDF de partitura a MusicXML</h2>
- <p class="small">Esto es reconocimiento óptico de música (OMR): identifica pentagramas, notas, compases y voces a partir de un PDF o escaneo. No es lo mismo que crear una partitura escribiéndola manualmente.</p>
- <div class="actions" style="margin-top:12px">
-  <a class="action primary" href="https://dsalex1.github.io/sheetscan/" target="_blank" rel="noopener noreferrer" style="background:#2563eb;color:white;border-color:#2563eb">Abrir conversor PDF → MusicXML (Sheetscan)</a>
-  <button type="button" id="pdfOmrImport" class="primary">Importar MusicXML convertido en Studio</button>
- </div>
- <p class="small">1. Abre el conversor y selecciona allí tu PDF. 2. Revisa las notas y descarga el MusicXML. 3. Vuelve a Studio y pulsa «Importar MusicXML convertido» para generar audio o editar las voces.</p>
- <p class="small"><strong>Estado:</strong> el reconocimiento se ejecuta en el conversor externo, no dentro del motor de Biblioteca. Según su documentación, procesa la partitura en tu dispositivo y descarga aproximadamente 150 MB de modelos la primera vez. Puede confundir notas, silencios, claves y repeticiones; comprueba el resultado antes de usarlo.</p>
-</section>
-
-<section class="card" id="xmlComposerSection" aria-labelledby="xmlComposerHeading">
- <div class="eyebrow">COMPOSICIÓN MUSICAL</div>
- <h2 id="xmlComposerHeading">Crear partitura manualmente</h2>
- <p class="small">Escribe notas y silencios por instrumento, organiza compases y genera un documento musical que puedas abrir en MuseScore o convertir a audio aquí mismo.</p>
- <div class="xml-composer-fields">
-  <label>Título de la obra<input id="xmlComposerTitle" type="text" maxlength="120" value="Nueva composición" placeholder="Nombre de la composición"></label>
-  <label>Compositor o arreglista<input id="xmlComposerAuthor" type="text" maxlength="120" placeholder="Autor"></label>
-  <label>Numerador del compás<select id="xmlComposerBeats"><option value="2">2 tiempos</option><option value="3">3 tiempos</option><option value="4" selected>4 tiempos</option><option value="5">5 tiempos</option><option value="6">6 tiempos</option><option value="7">7 tiempos</option><option value="9">9 tiempos</option><option value="12">12 tiempos</option></select></label>
-  <label>Unidad de compás<select id="xmlComposerBeatType"><option value="4" selected>Negra (4)</option><option value="8">Corchea (8)</option><option value="2">Blanca (2)</option><option value="16">Semicorchea (16)</option></select></label>
-  <label>Tempo (negras/minuto)<input id="xmlComposerTempo" type="number" min="30" max="240" value="100"></label>
- </div>
- <div class="xml-composer-voices">
-  <label>Instrumento que estás escribiendo<select id="xmlComposerPart" aria-label="Instrumento a editar"></select></label>
-  <button id="xmlComposerAddPart" type="button">+ Añadir instrumento</button>
-  <button id="xmlComposerFiveGuitars" type="button">Plantilla de cinco guitarras</button>
-  <button id="xmlComposerRemovePart" type="button">Quitar instrumento</button>
- </div>
- <label class="xml-composer-part-name">Nombre del instrumento<input id="xmlComposerPartName" type="text" maxlength="80" placeholder="Guitarra soprano"></label>
- <div class="xml-composer-entry">
-  <label>Figura<select id="xmlComposerFigure">
-   <option value="quarter" selected>Negra (1 tiempo)</option>
-   <option value="half">Blanca (2 tiempos)</option>
-   <option value="whole">Redonda (4 tiempos)</option>
-   <option value="eighth">Corchea (1/2 tiempo)</option>
-   <option value="16th">Semicorchea (1/4 tiempo)</option>
-   <option value="32nd">Fusa (1/8 tiempo)</option>
-  </select></label>
-  <label>Tipo<select id="xmlComposerKind"><option value="note">Nota</option><option value="rest">Silencio</option><option value="chord">Añadir nota al acorde anterior</option></select></label>
-  <label>Altura<input id="xmlComposerPitch" type="text" value="Mi4" placeholder="Mi4, Fa#4, Sib3" maxlength="12"></label>
-  <label class="xml-composer-dot"><input type="checkbox" id="xmlComposerDot"> Puntillo</label>
-  <button id="xmlComposerAddNote" class="primary" type="button">Añadir figura</button>
-  <button id="xmlComposerFinishBar" type="button">Completar compás con silencio</button>
- </div>
- <p class="small">Las alturas admiten Do, Re, Mi, Fa, Sol, La, Si o C, D, E, F, G, A, B con octava (ej.: Do4, F#3). Las notas de acorde suenan a la vez y deben caber en el mismo instrumento.</p>
- <div class="xml-composer-preview">
-  <div class="xml-composer-preview-head"><strong id="xmlComposerPartTitle">Guitarra soprano</strong><span id="xmlComposerCount" class="small">0 figuras</span></div>
-  <div id="xmlComposerEvents" class="xml-composer-events"></div>
- </div>
- <p id="xmlComposerStatus" role="status" aria-live="polite" class="small"></p>
- <div class="xml-composer-footer">
-  <label>Formato de archivo<select id="xmlComposerExtension"><option value="musicxml" selected>MusicXML (.musicxml)</option><option value="xml">MusicXML (.xml)</option></select></label>
-  <label>Guardar en Biblioteca<select id="xmlComposerFolder"><option value="">Inicio de Biblioteca</option></select></label>
-  <button id="xmlComposerSaveLibrary" type="button">Guardar MusicXML en Biblioteca</button>
-  <button id="xmlComposerDownload" type="button">Descargar .musicxml</button>
-  <button id="xmlComposerUseAudio" type="button" class="primary">Abrir en generador de audio</button>
- </div>
- <p class="small">Los compases se completan con silencios escritos al exportar. El borrador se guarda automáticamente en este navegador; no modifica ninguna partitura original.</p>
-</section>
-
-<section class="card"><div class="eyebrow">PROYECTO MUSICAL</div><h2>Importar partitura</h2><div class="drop" id="cs-drop">
-<strong>Subir partitura MusicXML (.mxl incluido)</strong><p class="small">Admite .mxl, .musicxml y .xml. También puedes arrastrar el archivo aquí.</p>
-<div class="actions" style="justify-content:center;margin-top:12px">
-<button type="button" class="primary" id="chooseMxl">Elegir archivo .mxl / MusicXML</button>
-<button type="button" id="chooseAny">Ver todos los archivos</button>
-</div>
-<input id="file" type="file" accept=".mxl,.musicxml,.xml,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml,application/xml,text/xml">
-<input id="fileAny" type="file">
-<p class="small" style="margin:14px 0 0">Si tu teléfono dice «Ningún archivo coincide», pulsa <strong>Ver todos los archivos</strong> y busca tu partitura en Descargas o Archivos.</p>
-</div>
-<div class="studio-library-score-import">
-<label for="studioLibraryScores">Partitura guardada en Biblioteca Consort (.xml, .musicxml o .mxl)</label>
-<div class="studio-library-score-actions">
-<select id="studioLibraryScores" aria-label="Elegir partitura MusicXML de Biblioteca">
-<option value="">Selecciona una partitura de Biblioteca...</option>
-</select>
-<button id="studioOpenLibraryScore" type="button" class="primary">Cargar desde Biblioteca</button>
-<button id="studioRefreshLibraryScores" type="button">Actualizar lista</button>
-</div>
-<p id="studioScoreLibraryMessage" class="small" aria-live="polite"></p>
-</div>
-<p class="small">Admite partituras MusicXML (.xml, .musicxml y .mxl comprimido), tanto desde este dispositivo como desde Biblioteca. Los archivos XML genéricos que no sean partituras se rechazarán. Si tienes un proyecto MuseScore (.mscz o .mscx), expórtalo a MusicXML.</p><div id="info" hidden></div><div id="error" role="alert"></div></section>
-<section id="settings" class="card studio-mixer" hidden><div class="mixer-top"><div><div class="eyebrow">MESA DE MEZCLAS</div><h2>Instrumentos y voces</h2><p class="small">Cada instrumento tiene un solo canal y todos siguen los mismos compases. Ajusta tono, volumen y sonido sin alterar tu partitura.</p></div><div class="mixer-summary" id="mixerSummary"></div></div><div id="voices"></div><div class="controls"><label>Velocidad (negras/minuto)<input id="tempo" type="number" value="100" min="30" max="240"></label><label><span class="small">Elige un instrumento diferente en cada voz. Los sonidos son sintetizados.</span></label></div><div class="actions"><button id="reset">Restablecer voces</button><button id="saveProject">Guardar proyecto</button><button id="render" class="primary">Generar audio</button></div><p class="small" id="saveStatus" aria-live="polite"></p><p id="status" aria-live="polite"></p></section>
-<section id="result" class="card" hidden><div class="eyebrow">RESULTADO</div><h2>Escuchar y exportar</h2><div id="cs-player" class="multitrack-player" role="group" aria-label="Reproductor de mezcla por instrumentos">
-<button type="button" id="playToggle" class="primary" aria-label="Reproducir o pausar la mezcla">Reproducir</button>
-<input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Posición de reproducción">
-<span id="timeReadout">0:00 / 0:00</span>
-</div>
-<p class="small mix-instructions">Después de generar el audio, puedes mover los volúmenes mientras escuchas. La descarga WAV incluirá los niveles actuales.</p>
-<div class="actions"><button id="download" class="primary">Descargar mezcla WAV actual</button><button id="editCurrentMix" class="primary">Editar audio generado</button><button id="stop">Detener</button></div>
-<div class="studio-save-row"><label>Carpeta de Biblioteca <select id="studioSaveFolder"><option value="">Inicio de Biblioteca</option></select></label><button id="saveMixLibrary" class="primary" type="button">Guardar mezcla en Biblioteca</button></div>
-<p id="studioSaveMessage" class="small" role="status" aria-live="polite"></p><p class="small">Audio instrumental sintetizado. Para partituras extensas se ajusta la calidad de exportación para proteger la memoria del dispositivo. No contiene los instrumentos reales de MuseScore ni todas las indicaciones de expresión.</p></section>
-<section id="scoreTabSection" class="card" hidden>
-<div class="eyebrow">PARTITURA Y TABLATURA</div><h2>Crear tablatura</h2>
-<p class="small">La tablatura usa las notas escritas en el MusicXML original, una octava más grave (−12 semitonos). No utiliza la transposición del archivo ni los cambios de tono del mezclador. Puedes verla sola o debajo de la partitura.</p>
-<div class="tab-toolbar"><label>Instrumento <select id="tabInstrument"></select></label><label>Presentación <select id="tabLayout"><option value="both">Partitura y tablatura debajo</option><option value="tab">Solo tablatura</option></select></label><label>Afinación <select id="tabTuning"><option value="original">Afinación del MusicXML original (preferida)</option><option value="guitar">Guitarra de 6 cuerdas (E A D G B E)</option><option value="bass">Bajo de 4 cuerdas (E A D G)</option><option value="custom">Afinación personalizada</option></select></label><label id="tabCustomLabel" hidden>Notas de las cuerdas, de grave a aguda <input id="tabCustomTuning" type="text" placeholder="E2 A2 D3 G3 B3 E4" aria-label="Afinación manual de cuerdas"></label></div>
-<div class="tab-toolbar"><button id="cs-tabPrev" type="button">Página anterior</button><span id="cs-tabPageLabel" class="small">Página 1</span><button id="cs-tabNext" type="button">Página siguiente</button><button id="tabPrint" type="button">Imprimir tablatura</button></div>
-<div id="tabScore" class="tab-score" role="region" aria-label="Partitura y tablatura generada"></div>
-<p class="small">La vista muestra alturas y trastes básicos. No representa todavía todas las articulaciones ni el grabado musical de MuseScore. No se modifica el MusicXML original.</p>
-</section>
-<section class="card studio-audio-edit-host" id="studioAudioSection">
-<div class="eyebrow">EDITOR DE AUDIO</div><h2>Editar grabación o WAV</h2>
-<p class="small">Importa audio del dispositivo, abre un archivo de Biblioteca o edita la mezcla creada. Solo se edita aquí, no en Biblioteca.</p>
-<div class="studio-audio-import"><button id="studioChooseAudio" type="button">Importar audio del dispositivo</button><input id="studioAudioFile" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg" hidden><label>Audio guardado en Biblioteca <select id="studioLibraryAudios"><option value="">Elegir un audio...</option></select></label><button id="studioOpenLibraryAudio" type="button">Abrir audio</button></div>
-<p id="studioAudioMessage" class="small" role="status"></p><audio id="studioAudioPlayer" controls preload="metadata"></audio>
-</section>
-<p class="foot"><a href="./">Volver a Biblioteca Consort</a> · Los originales se conservan hasta confirmar un reemplazo.</p></div></div>
 </section>
 <section class="page" id="planner">
 <h1>Mis notas</h1><p class="sub">Escribe, dibuja y organiza tus canciones, partituras y fotografías.</p>
@@ -392,12 +272,12 @@ document.documentElement.dataset.consortRole=consortAccessRole();
 <section class="page" id="backup"><h1>Configuración</h1>
 <div class="card" id="orchestraAccountSettings"><div id="consortLoginIdentity"><img src="./consorte-icon.svg?v=20261127blue" alt="" width="76" height="76"><h1>Biblioteca Consort</h1><p>Inicia sesión para acceder a la biblioteca.</p></div><h2>Cuenta de Biblioteca Consort</h2><p id="orchestraAccountRole" aria-live="polite">Inicia sesión para consultar el repertorio compartido.</p><div id="orchestraAccountMount"></div><p class="small">Privacidad: al entrar y abrir una canción se registra tu cuenta, fecha y obra consultada. Solo la cuenta administradora puede consultar este registro. No se graban conversaciones ni audio del micrófono.</p></div>
 <details class="card consort-admin-only" id="orchestraBackupDetails"><summary style="font-weight:750;cursor:pointer">Respaldo y datos</summary><h2>Protege tu repertorio</h2><p>Los archivos se guardan en este dispositivo y se sincronizan con tu cuenta de Biblioteca Consort al iniciar sesión. Exporta un ZIP para conservar una copia independiente. No borres los datos del navegador si quedan cambios pendientes de subir.</p><button class="primary" id="export" type="button">↓ Exportar biblioteca (ZIP)</button><p id="consorte-export-status" class="small" role="status" aria-live="polite">El ZIP incluye los archivos y carpetas del repertorio; las copias de la nube se descargarán si es necesario.</p><progress id="consorte-export-progress" max="100" value="0" hidden style="width:100%;height:13px;margin:5px 0"></progress><button id="importFolder">Subir carpeta del computador</button><button id="restoreBackup">↥ Restaurar respaldo ZIP</button><button class="primary" id="importConsorteZip" type="button">Importar ZIP de partituras y audios (organizar por canción)</button><input type="file" id="consorteZipFile" class="hidden" accept=".zip,application/zip"><p id="consorteZipStatus" class="small" role="status"></p><input id="backupFile" class="hidden" type="file" accept=".zip,application/zip"><input type="file" id="folderInput" class="hidden" webkitdirectory directory multiple></details></section>
-</div></main></div><nav class="bottomnav"><button data-page="library" class="active" aria-current="page"><span aria-hidden="true">▦</span>Biblioteca</button><button data-page="generalplayer"><span aria-hidden="true">♪</span>Audios</button><button data-page="consortstudio"><span aria-hidden="true">♫</span>Studio</button><button data-page="calendar"><span aria-hidden="true">▣</span>Calendario</button><button data-page="backup"><span aria-hidden="true">⚙</span>Configuración</button></nav>
+</div></main></div><nav class="bottomnav"><button data-page="library" class="active" aria-current="page"><span aria-hidden="true">▦</span>Biblioteca</button><button data-page="generalplayer"><span aria-hidden="true">♪</span>Audios</button><button data-page="calendar"><span aria-hidden="true">▣</span>Calendario</button><button data-page="backup"><span aria-hidden="true">⚙</span>Configuración</button></nav>
 <div id="consorteEditDock" aria-label="Editor de diseño global">
 <div class="dockNav" role="navigation" aria-label="Cambiar sección mientras editas">
 <button type="button" data-dock-page="library">▦ Biblioteca</button>
 
-<button type="button" data-dock-page="consortstudio">♫ Consort Studio</button>
+
 <button type="button" data-dock-page="calendar">▣ Calendario</button><button type="button" data-dock-page="backup">⚙ Configuración</button>
 <label style="display:flex;align-items:center;gap:9px;padding:8px 12px;color:#fff;font-size:13px;white-space:nowrap">Color de carpetas <input id="dockFolderColor" type="color" value="#7e3fb5" style="width:42px;height:34px;border:1px solid #fff8;border-radius:8px;padding:2px;background:#fff"></label><button type="button" id="dockExit">✓ Guardar y cerrar</button>
 </div></div>
@@ -438,8 +318,7 @@ window.addEventListener('message',event=>{
 });
 function nav(page){
  if(consortAccessRole()==='guest')page='backup';
- if(page==='custom'||page==='planner'||page==='tablaturas')page='consortstudio';
- if(page==='consortstudio'&&!consortCanEdit())page='library';
+ if(page==='custom'||page==='planner'||page==='tablaturas'||page==='consortstudio')page='library';
  const before=consorteCurrentPage();
  if(before!==page)consortePushNavigation(page);
  document.querySelectorAll('.page').forEach(e=>e.classList.toggle('active',e.id===page));document.querySelectorAll('[data-page]').forEach(e=>{const current=e.dataset.page===page;e.classList.toggle('active',current);if(current)e.setAttribute('aria-current','page');else e.removeAttribute('aria-current')});if(page==='tablaturas'){try{$('consorte-tablature-frame')?.contentWindow?.refreshTabLibraryFiles?.()}catch(error){console.warn(error)}}if(page==='generalplayer')window.consortRefreshGeneralPlayer?.();window.scrollTo({top:0,behavior:'instant'});}
@@ -884,24 +763,8 @@ function renderLibrary(){
  if(r.virtual||(r.type==='folder'&&!consortCanEdit())){list.append(item);continue}
  let actions=document.createElement('div');actions.className='itemactions';
  if(r.type==='file')actions.append(createButton('Abrir partitura y audio',async()=>{try{await openLinkedPiece(r)}catch(error){console.error('No se pudo abrir Estudio',error);nav('study');alert('No se pudo cargar el archivo: '+(error?.message||error))}},'primary'));
- if(consortCanEdit()&&r.type==='file'&&r.kind==='audio')actions.append(createButton('Editar en Studio',async()=>{
-  try{
-   const selected=await window.consorteEnsureCloudFile?.(r)||r;
-   if(!(selected.blob instanceof Blob))throw Error('El audio todavía no está disponible en este dispositivo.');
-   nav('consortstudio');
-   if(!window.consorteStudioLibrary?.openFromLibrary)throw Error('El editor de audio aún no está disponible.');
-   await window.consorteStudioLibrary.openFromLibrary(selected.id);
-  }catch(error){alert('No se pudo abrir el audio en Studio: '+(error.message||error))}
- },'primary'));
- if(consortCanEdit()&&r.type==='file'&&/\.(xml|musicxml|mxl)$/i.test(r.name||''))actions.append(createButton('Generar audio en Studio',async()=>{
-  try{
-   const selected=await window.consorteEnsureCloudFile?.(r)||r;
-   if(!(selected.blob instanceof Blob))throw Error('La partitura aún no está descargada en este dispositivo.');
-   nav('consortstudio');
-   if(!window.consorteStudioOpenScore)throw Error('El generador de audio aún no está disponible.');
-   await window.consorteStudioOpenScore(selected.id);
-  }catch(error){alert('No se pudo cargar la partitura en Studio: '+(error.message||error))}
- },'primary'));
+
+
  if(r.type==='file'&&(['pdf','image'].includes(r.kind)||r.scoreId))actions.append(createButton('🖨 Imprimir partitura',()=>printScoreRecord(r),'print-visible'));
  const menu=document.createElement('details');menu.className='library-more-menu';
  const summary=document.createElement('summary');summary.textContent='⋯';summary.title='Más opciones';summary.setAttribute('aria-label','Más opciones de '+r.name);menu.append(summary);
@@ -3591,13 +3454,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 </style>
 
 <!-- Native in-page Studio: no iframe, no secondary scrolling container. -->
-<script src="./consorte-studio-core.js?v=20261124octave1"></script>
-<script src="./consorte-studio-library-bridge.js?v=20261127roles1"></script>
-<script src="./consorte-studio-audio-editor.js?v=20261123daw7"></script>
-<script src="./consorte-studio-tablature.js?v=20261123native6"></script>
-<script src="./consorte-studio-xml-composer.js?v=20261123xml4"></script>
-<script>(function(){const b=document.getElementById("pdfOmrImport");if(b)b.addEventListener("click",()=>{const x=document.getElementById("chooseMxl");if(x){x.click();return}const f=document.getElementById("file");if(f)f.click();});})();</script>
-<script>window.dispatchEvent(new Event("consorte-studio-native-ready"));</script>
+
+
+
+
+
+
+
 
 <script id="consort-general-player">
 (function(){
