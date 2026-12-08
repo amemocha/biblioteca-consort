@@ -30,6 +30,53 @@ mixer.hidden=true;
 mixer.innerHTML='<summary>Matizado por voz</summary><div id="consortXmlChannels"></div><div class="consort-xml-toolbar"><button type="button" id="consortXmlMixPlay">Escuchar con matizado</button><button type="button" id="consortXmlMixReset">Restablecer volúmenes</button></div><p class="small">Ajusta las voces mientras escuchas el audio generado desde MusicXML.</p>';
 $('consortXmlStatus').before(mixer);
 let folderContext=null, xmlState=null, generation=0, loader=null, raf=0;
+// Optional, on-demand guitar tablature. Original MusicXML is never modified.
+const tabToggle=document.createElement('button');
+tabToggle.type='button';tabToggle.textContent='Ver tablatura';tabToggle.hidden=true;
+tabToggle.setAttribute('aria-expanded','false');
+$('consortXmlLocate').after(tabToggle);
+const tabPanel=document.createElement('section');
+tabPanel.hidden=true;tabPanel.style.cssText='background:#fff;color:#172b46;padding:10px;overflow:auto;margin:8px 0';
+view.after(tabPanel);
+function hideOptionalTab(){
+ tabPanel.hidden=true;tabPanel.replaceChildren();tabToggle.textContent='Ver tablatura';
+ tabToggle.setAttribute('aria-expanded','false');tabToggle.hidden=true;
+}
+function drawOptionalTab(score){
+ const doc=new DOMParser().parseFromString(score.source,'application/xml');
+ const tuning=[64,59,55,50,45,40],names=['e','B','G','D','A','E'];
+ const steps={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+ const heading=document.createElement('p');
+ heading.textContent='Tablatura orientativa · guitarra de seis cuerdas, afinación estándar. Se respetan cuerda y traste escritos cuando son válidos; las demás posiciones son estimadas. — indica nota sin posición disponible.';
+ tabPanel.append(heading);
+ for(const part of doc.documentElement.querySelectorAll(':scope > part')){
+  const label=document.createElement('strong');label.textContent=[...doc.querySelectorAll('score-part')].find(p=>p.getAttribute('id')===part.getAttribute('id'))?.querySelector('part-name')?.textContent||'Parte';tabPanel.append(label);
+  for(const measure of part.querySelectorAll(':scope > measure')){
+   const rows=names.map(n=>n+'|');let count=0,missing=0;
+   for(const note of measure.querySelectorAll(':scope > note')){
+    const pitch=note.querySelector('pitch');if(!pitch)continue;
+    const midi=12*(Number(pitch.querySelector('octave')?.textContent)+1)+steps[pitch.querySelector('step')?.textContent]+Number(pitch.querySelector('alter')?.textContent||0);
+    let string=Number(note.querySelector('technical > string')?.textContent),fret=Number(note.querySelector('technical > fret')?.textContent);
+    if(!note.querySelector('technical > fret')||!Number.isInteger(string)||string<1||string>6||!Number.isInteger(fret)||fret<0||fret>24){
+     const options=tuning.map((p,i)=>({string:i+1,fret:midi-p})).filter(x=>Number.isInteger(x.fret)&&x.fret>=0&&x.fret<=24).sort((a,b)=>a.fret-b.fret);
+     string=options[0]?.string;fret=options[0]?.fret;
+    }
+    if(!string)missing++;
+    for(let i=0;i<6;i++)rows[i]+=(string===i+1?String(fret).padStart(2,'-'):'--')+'-';
+    count++;
+   }
+   if(!count)continue;
+   const pre=document.createElement('pre');pre.style.cssText='font:14px monospace;line-height:1.3;overflow:auto;margin:8px 0';
+   pre.textContent='Compás '+(measure.getAttribute('number')||'')+(missing?' · '+missing+' nota(s) sin posición':'')+'\n'+rows.map(x=>x+'|').join('\n');tabPanel.append(pre);
+  }
+ }
+}
+tabToggle.onclick=()=>{
+ if(!xmlState)return;
+ if(!tabPanel.hidden){tabPanel.hidden=true;tabPanel.replaceChildren();tabToggle.textContent='Ver tablatura';tabToggle.setAttribute('aria-expanded','false');return}
+ try{tabPanel.replaceChildren();drawOptionalTab(xmlState);tabPanel.hidden=false;tabToggle.textContent='Ocultar tablatura';tabToggle.setAttribute('aria-expanded','true')}catch(e){tabPanel.replaceChildren();status('No se pudo mostrar la tablatura: '+e.message)}
+};
+
 let scrollTarget=null, drag=null, preferredZoom=null;
 const follow=$('consortXmlFollow');
 const zoom=$('consortXmlZoom');
@@ -38,7 +85,7 @@ const phoneLayout=matchMedia('(max-width: 720px), (pointer: coarse) and (max-wid
 const measuresPerLine=5;
 const studyAudioWorkerUrl=new URL('consorte-study-audio-worker.js?v=20261208',document.currentScript.src);
 const status=t=>$('consortXmlStatus').textContent=t;
-function stopXML(){scrollTarget=null;drag=null;view.classList.remove('consort-xml-dragging');generation++;cancelAnimationFrame(raf);raf=0;if(xmlState){try{xmlState.osmd.clear()}catch{}xmlState=null}panel.hidden=true;$('chooseStudyMusicXml').hidden=false;view.classList.remove('consort-xml-notation');$('consortXmlListen').disabled=true;for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=false}
+function stopXML(){hideOptionalTab();scrollTarget=null;drag=null;view.classList.remove('consort-xml-dragging');generation++;cancelAnimationFrame(raf);raf=0;if(xmlState){try{xmlState.osmd.clear()}catch{}xmlState=null}panel.hidden=true;$('chooseStudyMusicXml').hidden=false;view.classList.remove('consort-xml-notation');$('consortXmlListen').disabled=true;for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=false}
 const originalReset=resetScore;
 resetScore=function(){
  if(String(state.audio?.id||'').startsWith('xml_generated_')){
@@ -653,12 +700,12 @@ chooseScore=async function(r,selection=studySelection,voiceOverride){
   cursorsOptions:[{type:1,color:'#1664e8',alpha:1,follow:false}]
  });
  await loadStudyScore(osmd,source);if(token!==generation||selection!==studySelection||request!==studyScoreRequest){osmd.clear();return}
- const score={host,osmd,record:ready,section,desktopZoom:voices.length&&!section?0.85:1,index:-1,key:null,seekRequest:0};
+ const score={host,osmd,source,record:ready,section,desktopZoom:voices.length&&!section?0.85:1,index:-1,key:null,seekRequest:0};
  layoutStudyScore(score);
  voiceSelect.replaceChildren(new Option('Partitura completa',''),...voices.map(name=>new Option('Guitarra '+name,name)));
  voiceSelect.value=section||'';
  $('consortXmlVoiceControl').hidden=!voices.length;
- Object.assign(score,buildTimeline(osmd));state.score=ready;state.marks=[];renderMarks();xmlState=score;for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=true;$('pageLabel').textContent='MusicXML';readAlignment();listen.disabled=false;chooseMusicXml.hidden=true;
+ Object.assign(score,buildTimeline(osmd));state.score=ready;state.marks=[];renderMarks();xmlState=score;tabToggle.hidden=false;for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=true;$('pageLabel').textContent='MusicXML';readAlignment();listen.disabled=false;chooseMusicXml.hidden=true;
  score.voices=studyVoices(score.timeline);
  mixPlay.disabled=false;drawMixer(score);
  if(section)$('scoreName').textContent='Guitarra '+section+' · Transcripción MusicXML';
