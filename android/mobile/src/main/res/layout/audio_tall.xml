@@ -5,7 +5,7 @@
         android:id="@android:id/background"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_gravity="center_vertical"
-        android:paddingHorizontal="12dp" android:paddingVertical="5dp"
+        android:paddingHorizontal="12dp" android:paddingVertical="3dp"
         android:background="@drawable/audio_card" android:gravity="center_vertical"
         android:orientation="vertical">
         <LinearLayout android:layout_width="match_parent" android:layout_height="32dp"
@@ -22,10 +22,10 @@
             </LinearLayout>
         </LinearLayout>
         <ProgressBar android:id="@+id/audio_progress" style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="4dp"
+            android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="2dp"
             android:progressTint="#A8BCFF" android:progressBackgroundTint="#41547B" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="40dp"
-            android:layout_marginTop="2dp" android:gravity="center"
+            android:layout_marginTop="1dp" android:gravity="center"
             android:orientation="horizontal">
             <Button android:id="@+id/previous_audio" style="@style/AudioWidgetPlain"
                 android:layout_width="44dp" android:layout_height="40dp"
