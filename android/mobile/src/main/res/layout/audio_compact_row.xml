@@ -4,9 +4,11 @@
     <LinearLayout
         android:id="@android:id/background"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
         android:paddingHorizontal="4dp" android:paddingVertical="2dp"
         android:background="@drawable/audio_card"
+        android:gravity="center_vertical"
         android:orientation="horizontal">
         <Button android:id="@+id/open_audios" style="@style/AudioWidgetButton"
             android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1"
