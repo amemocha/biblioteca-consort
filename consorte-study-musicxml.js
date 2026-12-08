@@ -36,6 +36,7 @@ const zoom=$('consortXmlZoom');
 const voiceSelect=$('consortXmlVoice');
 const phoneLayout=matchMedia('(max-width: 720px), (pointer: coarse) and (max-width: 1000px)');
 const measuresPerLine=5;
+const studyAudioWorkerUrl=new URL('consorte-study-audio-worker.js?v=20261208',document.currentScript.src);
 const status=t=>$('consortXmlStatus').textContent=t;
 function stopXML(){scrollTarget=null;drag=null;view.classList.remove('consort-xml-dragging');generation++;cancelAnimationFrame(raf);raf=0;if(xmlState){try{xmlState.osmd.clear()}catch{}xmlState=null}panel.hidden=true;$('chooseStudyMusicXml').hidden=false;view.classList.remove('consort-xml-notation');$('consortXmlListen').disabled=true;for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=false}
 const originalReset=resetScore;
@@ -201,10 +202,19 @@ function studyVoices(points){
  for(const {entries} of points)for(const entry of entries){
   const key=voiceKey(entry);
   if(!voices.has(key)&&entry.Notes.some(note=>!note.isRest()&&note.Pitch&&fraction(note.Length)>0)){
-   voices.set(key,{key,name:entry.ParentVoice.Parent.Name?.trim()||'Instrumento',volume:100});
+   voices.set(key,{key,name:entry.ParentVoice.Parent.Name?.trim()||'Instrumento'});
   }
  }
- const groups=[...voices.values()];
+ const partIds=new Set([...voices.keys()].map(key=>JSON.parse(key)[0]));
+ const groupsById=new Map();
+ for(const {key,name} of voices.values()){
+  // A separate instrument already represents a part of the arrangement.
+  // Keep independent MusicXML voices when the file contains only one part.
+  const id=partIds.size>1?JSON.parse(key)[0]:key;
+  if(!groupsById.has(id))groupsById.set(id,{name,keys:[],volume:100});
+  groupsById.get(id).keys.push(key);
+ }
+ const groups=[...groupsById.values()];
  const counts=new Map();
  for(const group of groups)counts.set(group.name,(counts.get(group.name)||0)+1);
  const order=new Map();
@@ -215,9 +225,10 @@ function studyVoices(points){
  }
  return groups;
 }
-async function renderStudyAudio(points,isCurrent,channels=[]){
+function studyNotes(points,channels){
  const notes=[];
- const voiceIndices=new Map(channels.map(({key},index)=>[key,index]));
+ const heldNotes=new Map();
+ const voiceIndices=new Map(channels.flatMap(({keys},index)=>keys.map(key=>[key,index])));
  let end=0;
  for(const [index,point] of points.entries()){
   for(const entry of point.entries){
@@ -236,7 +247,19 @@ async function renderStudyAudio(points,isCurrent,channels=[]){
     }
     const last=points[lo];
     const stop=last.time+(finish-last.beat)*240/last.bpm;
-    notes.push({start:point.time,stop,frequency,channel});
+    const tie=note.NoteTie;
+    const held=tie&&heldNotes.get(tie);
+    const continues=held&&tie.Notes[held.noteIndex+1]===note
+     &&held.event.frequency===frequency&&Math.abs(held.finish-point.beat)<1e-8;
+    let event;
+    if(continues){
+     event=held.event;
+     event.stop=stop;
+    }else{
+     event={start:point.time,stop,frequency,channel};
+     notes.push(event);
+    }
+    if(tie)heldNotes.set(tie,{event,finish,noteIndex:tie.Notes.indexOf(note)});
     end=Math.max(end,stop);
    }
   }
@@ -244,60 +267,24 @@ async function renderStudyAudio(points,isCurrent,channels=[]){
  if(!notes.length)throw Error('No se encontraron notas reproducibles');
  const rate=16000,total=Math.ceil((Math.max(end,points.at(-1).time)+0.12)*rate);
  if(total>rate*1800)throw Error('La partitura supera 30 minutos de reproducción');
- const mix=new Float32Array(total);
- const stems=channels.map(()=>new Float32Array(total));
- for(const [index,{start,stop,frequency,channel}] of notes.entries()){
-  const stem=stems[channel];
-  const first=Math.round(start*rate), duration=stop-start;
-  const tail=0.06, length=Math.min(total-first,Math.ceil((duration+tail)*rate));
-  const radians=2*Math.PI*frequency/rate;
-  for(let j=0;j<length;j++){
-   const t=j/rate, phase=j*radians;
-   const envelope=Math.min(1,t/0.008)*Math.exp(-2*t)*Math.min(1,(duration+tail-t)/tail);
-   const sample=(Math.sin(phase)+0.35*Math.sin(2*phase)+0.12*Math.sin(3*phase))*envelope;
-   mix[first+j]+=sample;
-   if(stem)stem[first+j]+=sample;
-  }
-  if(index%250===0){
-   await new Promise(resolve=>setTimeout(resolve,0));
-   if(!isCurrent())return null;
-  }
- }
- let peak=1;
- for(const sample of mix)peak=Math.max(peak,Math.abs(sample));
- const blob=await studyWave([mix],rate,30000/peak,isCurrent);
- if(!blob)return null;
- for(const stem of stems)for(const sample of stem)peak=Math.max(peak,Math.abs(sample));
- const tracks=stems.length?await studyWave(stems,rate,30000/peak,isCurrent):null;
- return isCurrent()?{blob,tracks}:null;
+ return {notes,rate,total,channels:channels.length};
 }
-async function studyWave(channels,rate,gain,isCurrent){
- const count=channels.length,size=channels[0].length,block=count*2,multi=count>1;
- const headerLength=multi?68:44;
- const header=new DataView(new ArrayBuffer(headerLength));
- for(const [offset,word] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[headerLength-8,'data']]){
-  for(let j=0;j<word.length;j++)header.setUint8(offset+j,word.charCodeAt(j));
- }
- for(const [offset,value] of [[4,headerLength-8+size*block],[16,multi?40:16],[24,rate],[28,rate*block],[headerLength-4,size*block]])header.setUint32(offset,value,true);
- for(const [offset,value] of [[20,multi?65534:1],[22,count],[32,block],[34,16]])header.setUint16(offset,value,true);
- if(multi){
-  // PCM extensible, sin posiciones de altavoz: un canal por voz escrita.
-  header.setUint16(36,22,true);
-  header.setUint16(38,16,true);
-  new Uint8Array(header.buffer,44,16).set([1,0,0,0,0,0,16,0,128,0,0,170,0,56,155,113]);
- }
- const data=[header];
- for(let first=0;first<size;first+=131072){
-  const frames=Math.min(131072,size-first);
-  const pcm=new DataView(new ArrayBuffer(frames*block));
-  for(let i=0;i<frames;i++)for(let c=0;c<count;c++){
-   pcm.setInt16(i*block+c*2,Math.round(channels[c][first+i]*gain),true);
-  }
-  data.push(pcm);
-  await new Promise(resolve=>setTimeout(resolve,0));
-  if(!isCurrent())return null;
- }
- return new Blob(data,{type:'audio/wav'});
+async function renderStudyAudio(points,isCurrent,channels=[]){
+ const input=studyNotes(points,channels);
+ if(!isCurrent())return null;
+ const worker=new Worker(studyAudioWorkerUrl);
+ return new Promise((resolve,reject)=>{
+  const finish=(result,error)=>{
+   clearInterval(cancel);
+   worker.terminate();
+   if(error)reject(error);
+   else resolve(isCurrent()?result:null);
+  };
+  const cancel=setInterval(()=>{if(!isCurrent())finish(null)},150);
+  worker.onmessage=({data})=>finish(data,data.error?Error(data.error):null);
+  worker.onerror=()=>finish(null,Error('No se pudo iniciar el generador de audio'));
+  try{worker.postMessage(input)}catch(error){finish(null,error)}
+ });
 }
 
 const listen=$('consortXmlListen');
@@ -525,31 +512,48 @@ $('consortXmlLocate').onclick=locateCursor;
 follow.onchange=()=>{if(follow.checked)locateCursor()};
 function fitPhonePaper(score){
  const {host,osmd}=score;
+ const graphic=osmd.GraphicSheet;
+ clearTimeout(score.phoneRenderTimer);
  host.classList.add('consort-xml-phone-paper');
  osmd.Zoom=1;
  osmd.EngravingRules.RenderXMeasuresPerLineAkaSystem=measuresPerLine;
- let paperWidth=950;
+ // Calculate spacing without drawing a trial SVG for every width.
+ graphic.GetCalculator.calculateXLayout(graphic,0);
+ let groupWidth=0,widestGroup=0;
+ for(const [index,staves] of graphic.MeasureList.entries()){
+  groupWidth+=Math.max(0,...staves.map(staff=>staff?.minimumStaffEntriesWidth||0))*10;
+  widestGroup=Math.max(widestGroup,groupWidth);
+  if((index+1)%measuresPerLine===0)groupWidth=0;
+ }
+ let paperWidth=Math.max(950,Math.ceil(widestGroup*1.3+350));
+ const large=graphic.MeasureList.length*graphic.MeasureList[0].length>=200;
  const engrave=()=>{
   host.style.width=paperWidth+'px';
-  osmd.render();
-  const lines=osmd.GraphicSheet.MusicPages.flatMap(page=>page.MusicSystems);
-  // OSMD's per-line option is an upper limit; denser music needs more paper.
+  if(large)osmd.renderNext({measures:11});
+  else osmd.render();
+  const lines=graphic.MusicPages.flatMap(page=>page.MusicSystems);
   return lines.slice(0,-1).every(line=>line.StaffLines[0].Measures.length>=measuresPerLine);
  };
- if(!engrave()){
-  let groupWidth=0,widestGroup=0;
-  for(const [index,staves] of osmd.GraphicSheet.MeasureList.entries()){
-   groupWidth+=Math.max(0,...staves.map(staff=>staff?.minimumStaffEntriesWidth||0))*10;
-   widestGroup=Math.max(widestGroup,groupWidth);
-   if((index+1)%measuresPerLine===0)groupWidth=0;
-  }
-  paperWidth=Math.max(1180,Math.ceil(widestGroup+300));
-  for(let attempt=0;attempt<4;attempt++){
-   if(engrave())break;
-   if(attempt<3)paperWidth=Math.ceil(paperWidth*1.24);
-  }
+ for(let attempt=0;!engrave()&&attempt<3;attempt++){
+  osmd.resetIncrementalRendering();
+  paperWidth=Math.ceil(paperWidth*1.24);
  }
  score.phonePaperWidth=paperWidth;
+ if(large)continuePhoneScore(score);
+}
+function continuePhoneScore(score){
+ const {osmd}=score;
+ if(osmd.IncrementalRenderingComplete)return;
+ score.phoneRenderTimer=setTimeout(()=>{
+  if(xmlState!==score||!score.layout?.mobile||osmd.IncrementalRenderingComplete)return;
+  // Yield between batches so navigation and the player stay usable.
+  try{
+   osmd.renderNext({measures:15});
+   continuePhoneScore(score);
+  }catch(error){
+   status('No se pudo terminar de dibujar la partitura: '+error.message);
+  }
+ },80);
 }
 function layoutStudyScore(score){
  const {host,osmd}=score;
@@ -568,6 +572,7 @@ function layoutStudyScore(score){
   host.style.zoom=String(scale);
   host.style.setProperty('--consort-xml-cursor-width',2.5/scale+'px');
  }else{
+  clearTimeout(score.phoneRenderTimer);
   host.classList.remove('consort-xml-phone-paper');
   host.style.removeProperty('width');
   host.style.removeProperty('zoom');
