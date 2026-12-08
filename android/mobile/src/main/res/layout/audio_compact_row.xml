@@ -1,15 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@android:id/background"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:padding="4dp"
-    android:background="@drawable/audio_card"
-    android:orientation="horizontal">
-    <Button android:id="@+id/open_audios" style="@style/AudioWidgetButton"
-        android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
-        android:layout_marginEnd="4dp" android:text="@string/audio" />
-    <Button android:id="@+id/toggle_audio" style="@style/AudioWidgetButton"
-        android:layout_width="38dp" android:layout_height="match_parent"
-        android:contentDescription="@string/play" android:text="@string/play_symbol" />
-</LinearLayout>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout
+        android:id="@android:id/background"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:paddingHorizontal="4dp" android:paddingVertical="2dp"
+        android:background="@drawable/audio_card"
+        android:orientation="horizontal">
+        <Button android:id="@+id/open_audios" style="@style/AudioWidgetButton"
+            android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1"
+            android:layout_marginEnd="4dp" android:text="@string/audio" />
+        <Button android:id="@+id/toggle_audio" style="@style/AudioWidgetButton"
+            android:layout_width="38dp" android:layout_height="34dp"
+            android:contentDescription="@string/play" android:text="@string/play_symbol" />
+    </LinearLayout>
+</FrameLayout>

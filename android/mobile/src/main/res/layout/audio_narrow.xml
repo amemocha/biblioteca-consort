@@ -1,32 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@android:id/background"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:paddingHorizontal="7dp"
-    android:paddingVertical="3dp"
-    android:background="@drawable/audio_card"
-    android:gravity="center_vertical"
-    android:orientation="horizontal">
-    <ImageView android:layout_width="28dp" android:layout_height="28dp"
-        android:contentDescription="@null" android:src="@drawable/audio_album" />
-    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-        android:layout_weight="1" android:orientation="vertical"
-        android:layout_marginStart="5dp" android:layout_marginEnd="5dp">
-        <Button android:id="@+id/open_audios" style="@style/AudioWidgetPlain"
-            android:layout_width="match_parent" android:layout_height="23dp"
-            android:gravity="start|center_vertical" android:textSize="12sp" android:text="@string/audio" />
-        <ProgressBar android:id="@+id/audio_progress" style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent" android:layout_height="3dp"
-            android:progressTint="#A8BCFF" android:progressBackgroundTint="#41547B" />
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout
+        android:id="@android:id/background"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:paddingHorizontal="7dp"
+        android:paddingVertical="1dp"
+        android:background="@drawable/audio_card"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <ImageView android:layout_width="28dp" android:layout_height="28dp"
+            android:contentDescription="@null" android:src="@drawable/audio_album" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:orientation="vertical"
+            android:layout_marginStart="5dp" android:layout_marginEnd="5dp">
+            <Button android:id="@+id/open_audios" style="@style/AudioWidgetPlain"
+                android:layout_width="match_parent" android:layout_height="23dp"
+                android:gravity="start|center_vertical" android:textSize="12sp" android:text="@string/audio" />
+            <ProgressBar android:id="@+id/audio_progress" style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent" android:layout_height="3dp"
+                android:progressTint="#A8BCFF" android:progressBackgroundTint="#41547B" />
+        </LinearLayout>
+        <Button android:id="@+id/previous_audio" style="@style/AudioWidgetPlain"
+            android:layout_width="30dp" android:layout_height="34dp"
+            android:contentDescription="@string/previous" android:text="@string/previous_symbol" />
+        <Button android:id="@+id/toggle_audio" style="@style/AudioWidgetPlay"
+            android:layout_width="32dp" android:layout_height="32dp"
+            android:contentDescription="@string/play" android:text="@string/play_symbol" />
+        <Button android:id="@+id/next_audio" style="@style/AudioWidgetPlain"
+            android:layout_width="30dp" android:layout_height="34dp"
+            android:contentDescription="@string/next" android:text="@string/next_symbol" />
     </LinearLayout>
-    <Button android:id="@+id/previous_audio" style="@style/AudioWidgetPlain"
-        android:layout_width="30dp" android:layout_height="34dp"
-        android:contentDescription="@string/previous" android:text="@string/previous_symbol" />
-    <Button android:id="@+id/toggle_audio" style="@style/AudioWidgetPlay"
-        android:layout_width="32dp" android:layout_height="32dp"
-        android:contentDescription="@string/play" android:text="@string/play_symbol" />
-    <Button android:id="@+id/next_audio" style="@style/AudioWidgetPlain"
-        android:layout_width="30dp" android:layout_height="34dp"
-        android:contentDescription="@string/next" android:text="@string/next_symbol" />
-</LinearLayout>
+</FrameLayout>

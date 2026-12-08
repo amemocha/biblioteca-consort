@@ -1,17 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@android:id/background"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:padding="4dp"
-    android:background="@drawable/audio_card"
-    android:gravity="center_horizontal"
-    android:orientation="vertical">
-    <Button android:id="@+id/open_audios" style="@style/AudioWidgetPlain"
-        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:drawableTop="@drawable/audio_album" android:drawablePadding="1dp"
-        android:paddingTop="4dp" android:textSize="10sp" android:text="@string/audio" />
-    <Button android:id="@+id/toggle_audio" style="@style/AudioWidgetPlay"
-        android:layout_width="32dp" android:layout_height="32dp" android:layout_marginTop="3dp"
-        android:contentDescription="@string/play" android:text="@string/play_symbol" />
-</LinearLayout>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout
+        android:id="@android:id/background"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:padding="4dp"
+        android:background="@drawable/audio_card"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+        <Button android:id="@+id/open_audios" style="@style/AudioWidgetPlain"
+            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:drawableTop="@drawable/audio_album" android:drawablePadding="1dp"
+            android:paddingTop="4dp" android:textSize="10sp" android:text="@string/audio" />
+        <Button android:id="@+id/toggle_audio" style="@style/AudioWidgetPlay"
+            android:layout_width="32dp" android:layout_height="32dp" android:layout_marginTop="3dp"
+            android:contentDescription="@string/play" android:text="@string/play_symbol" />
+    </LinearLayout>
+</FrameLayout>
