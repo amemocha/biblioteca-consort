@@ -1039,6 +1039,18 @@ async function showTabPage(requestedPage){
   const img=document.createElement('img');img.src=tabObjectUrl;img.alt=r.name||'Tablatura';view.append(img);
   tabPage=1;$('tabPageLabel').textContent='1 / 1';return;
  }
+ if(/\.(musicxml|mxl|xml)$/i.test(r.name||'')){
+  try{
+   if(!window.opensheetmusicdisplay?.OpenSheetMusicDisplay)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@2.2.1/build/opensheetmusicdisplay.min.js';script.onload=resolve;script.onerror=()=>reject(Error('Visor MusicXML no disponible'));document.head.append(script)});
+   let source;
+   if(/\.mxl$/i.test(r.name)){const zip=await JSZip.loadAsync(await r.blob.arrayBuffer());const manifest=new DOMParser().parseFromString(await zip.file('META-INF/container.xml').async('string'),'application/xml');const entry=zip.file(manifest.getElementsByTagNameNS('*','rootfile')[0].getAttribute('full-path'));source=await entry.async('string')}else source=await r.blob.text();
+   if(generation!==tabRenderGeneration)return;
+   const host=document.createElement('div');host.style.cssText='background:white;color:black;width:100%;min-width:0';view.append(host);
+   const renderer=new window.opensheetmusicdisplay.OpenSheetMusicDisplay(host,{autoResize:false,backend:'svg',drawTitle:true});
+   await renderer.load(source);if(generation!==tabRenderGeneration){renderer.clear();return}
+   renderer.render();$('tabPageLabel').textContent='MusicXML';tabPage=1;return;
+  }catch(error){if(generation!==tabRenderGeneration)return;view.replaceChildren();const msg=document.createElement('p');msg.textContent='No se pudo dibujar MusicXML: '+error.message;view.append(msg)}
+ }
  if(kind!=='pdf'){
   const link=document.createElement('a');link.href=tabObjectUrl;link.download=r.name;link.textContent='Descargar tablatura '+r.name;view.append(link);
   $('tabPageLabel').textContent='Archivo';return;
