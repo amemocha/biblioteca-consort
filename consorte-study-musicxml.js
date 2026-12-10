@@ -99,7 +99,7 @@ const zoom=$('consortXmlZoom');
 const voiceSelect=$('consortXmlVoice');
 const phoneLayout=matchMedia('(max-width: 720px), (pointer: coarse) and (max-width: 1000px)');
 const measuresPerLine=5;
-const studyAudioWorkerUrl=new URL('consorte-study-audio-worker.js?v=20261208',document.currentScript.src);
+const studyAudioWorkerUrl=new URL('consorte-study-audio-worker.js?v=20261210-guitar',document.currentScript.src);
 const status=t=>$('consortXmlStatus').textContent=t;
 function stopXML(){hideOptionalTab();scrollTarget=null;drag=null;view.classList.remove('consort-xml-dragging');generation++;cancelAnimationFrame(raf);raf=0;if(xmlState){try{xmlState.tabRenderer?.clear();xmlState.tabHost?.remove();xmlState.osmd.clear()}catch{}xmlState=null}panel.hidden=true;$('chooseStudyMusicXml').hidden=false;view.classList.remove('consort-xml-notation');$('consortXmlListen').disabled=true;for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=false}
 const originalReset=resetScore;
@@ -120,7 +120,7 @@ resetScore=function(){
 function audioKey(){return xmlState&&state.audio?'consort_xml_align_v1_'+xmlState.record.id+(xmlState.section?'_'+xmlState.section:'')+'_'+state.audio.id:''}
 function readAlignment(){const key=audioKey();let a={};try{a=JSON.parse(localStorage.getItem(key)||'{}')}catch{}$('consortXmlOffset').value=Number.isFinite(a.offset)?a.offset:0;$('consortXmlScale').value=a.scale>0?a.scale:1;if(xmlState){xmlState.key=key;xmlState.index=-1}}
 function values(){return {offset:Number($('consortXmlOffset').value)||0,scale:Math.min(4,Math.max(.25,Number($('consortXmlScale').value)||1))}}
-function saveAlignment(){const k=audioKey();if(k)try{localStorage.setItem(k,JSON.stringify(values()))}catch{};if(xmlState)xmlState.index=-1;sync()}
+function saveAlignment(){const k=audioKey();if(k&&!String(state.audio?.id||'').startsWith('xml_generated_'))try{localStorage.setItem(k,JSON.stringify(values()))}catch{};if(xmlState)xmlState.index=-1;sync()}
 for(const id of ['consortXmlOffset','consortXmlScale'])$(id).addEventListener('change',saveAlignment);
 $('consortXmlReset').onclick=()=>{$('consortXmlOffset').value=0;$('consortXmlScale').value=1;saveAlignment()};
 $('consortXmlAlign').onclick=()=>{if(!xmlState||!state.audio)return;const {scale}=values(),idx=Math.max(0,xmlState.index);$('consortXmlOffset').value=(player.currentTime-xmlState.timeline[idx].time*scale).toFixed(3);saveAlignment()};
@@ -241,8 +241,9 @@ function buildTimeline(osmd){
   if(measure&&(measure!==lastMeasure||Math.abs(measureBeat-lastMeasureBeat)>1e-8)){
    // El inicio de un compás puede quedar antes de su primera nota escrita.
    cursorTime=Math.max(0,time-(beat-measureBeat)*240/(bpm||Number(it.CurrentBpm)||100));
-   if(!starts.has(measure))starts.set(measure,[]);
-   starts.get(measure).push(cursorTime);
+   const key=String(measure.MeasureNumber??Number(it.CurrentMeasureIndex)+1);
+   if(!starts.has(key))starts.set(key,[]);
+   starts.get(key).push(cursorTime);
    lastMeasure=measure;lastMeasureBeat=measureBeat;
   }
   last=beat;
@@ -445,7 +446,7 @@ function measureAt(score,svg,event){
  if(!page||!matrix)return;
  // Una nota puede sobresalir del pentagrama. Si se tocó un símbolo,
  // toma como referencia la línea de su propio compás.
- const line=event.target.closest('g.vf-measure')?.querySelector(':scope > path')?.getBoundingClientRect();
+ 
  const point=new DOMPoint(event.clientX,event.clientY);
  const {x,y}=point.matrixTransform(matrix.inverse());
  for(const system of page.MusicSystems){
@@ -453,9 +454,9 @@ function measureAt(score,svg,event){
   const bottom=system.StaffLines.at(-1)?.Measures[0]?.stave;
   if(!top||!bottom||y<top.getYForLine(0)-35||y>bottom.getYForLine(bottom.getNumLines()-1)+35)continue;
   const measure=system.StaffLines[0].Measures.find(({stave,parentSourceMeasure})=>
-   score.measureStarts.has(parentSourceMeasure)&&stave&&x>=stave.getX()&&x<stave.getX()+stave.getWidth()
+   score.measureStarts.has(String(parentSourceMeasure?.MeasureNumber))&&stave&&x>=stave.getX()&&x<stave.getX()+stave.getWidth()
   );
-  if(measure)return measure.parentSourceMeasure;
+  if(measure)return String(measure.parentSourceMeasure.MeasureNumber);
  }
 }
 function seekPendingMeasure(score){
@@ -480,7 +481,7 @@ function seekPendingMeasure(score){
  update();
  status('Toca un compás para escuchar desde ahí.');
  return player.play().catch(()=>{
-  if(xmlState===score&&score.seekRequest===request&&state.audio===audio)status('Pulsa Reproducir para escuchar desde el compás '+measure.MeasureNumber+'.');
+  if(xmlState===score&&score.seekRequest===request&&state.audio===audio)status('Pulsa Reproducir para escuchar desde el compás '+measure+'.');
  });
 }
 function playFromMeasure(score,measure){
@@ -535,7 +536,7 @@ view.addEventListener('scroll',()=>{
 view.addEventListener('pointerdown',event=>{
  if(!xmlState)return;
  if(!event.isPrimary){if(drag)drag.moved=true;return}
- const svg=event.target.closest('svg[id^="osmdSvgPage"]');
+ const svg=event.target.closest('svg[id^="osmdSvgPage"]')||[...xmlState.host.querySelectorAll('svg[id^="osmdSvgPage"]')].find(el=>{const r=el.getBoundingClientRect();return event.clientX>=r.left&&event.clientX<=r.right&&event.clientY>=r.top&&event.clientY<=r.bottom});
  if(event.button!==0||!svg||!xmlState.host.contains(svg))return;
  drag={id:event.pointerId,x:event.clientX,y:event.clientY,top:view.scrollTop,left:view.scrollLeft,svg,score:xmlState};
 });
