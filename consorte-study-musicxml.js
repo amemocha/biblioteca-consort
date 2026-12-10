@@ -450,16 +450,13 @@ function measureAt(score,svg,event){
   if(!page||!matrix)return;
   const point=svg.createSVGPoint();point.x=event.clientX;point.y=event.clientY;
   const {x,y}=point.matrixTransform(matrix.inverse());
-  if(!score.graphicalIndices){
-   score.graphicalIndices=new Map();
-   (graphic.MeasureList||[]).forEach((row,i)=>{for(const m of row||[])if(m)score.graphicalIndices.set(m,i)});
-  }
+  
   let best=null,distance=Infinity;
   for(const system of page.MusicSystems||[]){
    for(const staff of system.StaffLines||[]){
     for(const m of staff.Measures||[]){
      const source=m.parentSourceMeasure||m.ParentSourceMeasure;
-     const key=score.indexKeys.get(score.graphicalIndices.get(m))??String(source?.MeasureNumber);
+     const key=String(source?.MeasureNumber??source?.measureNumber??m.MeasureNumber);
      if(!score.measureStarts.has(key))continue;
      const p=m.PositionAndShape;
      const pos=p?.AbsolutePosition;
