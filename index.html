@@ -326,7 +326,7 @@ document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',(
 function openDB(){return new Promise((resolve,reject)=>{let r=indexedDB.open(consortCanEdit()?'consorte_library_v2':'consorte_library_readonly_v1_'+(consortSavedAccount()?.user.id||'guest'),1);r.onupgradeneeded=()=>{const db=r.result;const st=db.createObjectStore('files',{keyPath:'id'});st.createIndex('parent','parent')};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
 let db;
 function tx(mode='readonly'){return db.transaction('files',mode).objectStore('files')}
-function allRecords(){return new Promise((resolve,reject)=>{let r=tx().getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+function allRecords(){return new Promise((resolve,reject)=>{const records=[];const r=tx().openCursor();r.onsuccess=()=>{const c=r.result;if(!c){resolve(records);return}records.push(c.value);c.continue()};r.onerror=()=>reject(r.error)})}
 function putRecord(v){return new Promise((resolve,reject)=>{const t=db.transaction('files','readwrite');t.oncomplete=()=>resolve();t.onabort=()=>reject(t.error||Error('No se pudo guardar'));t.onerror=()=>reject(t.error);t.objectStore('files').put(v)})}
 function delRecord(id){return new Promise((resolve,reject)=>{const t=db.transaction('files','readwrite');t.oncomplete=()=>resolve();t.onabort=()=>reject(t.error||Error('No se pudo eliminar'));t.onerror=()=>reject(t.error);t.objectStore('files').delete(id)})}
 function rec(id){return state.records.find(r=>r.id===id)}
@@ -2964,10 +2964,10 @@ async function synchronizeAll(){
  finally{syncSequence=null;if(needsResync){needsResync=false;queueCloudSync()}}
 }
 window.consorteOrchestraSync=()=>synchronizeAll();
-setTimeout(()=>{if(session)queueCloudSync()},3000);
-setInterval(()=>{if(session&&!studyBusy()&&navigator.onLine)queueCloudSync()},180000);
-window.addEventListener('focus',()=>{if(session)queueCloudSync()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session)queueCloudSync()});
+// Startup sync is manual until the library has opened reliably.
+
+
+
 window.addEventListener('online',()=>{if(session)synchronizeAll().catch(e=>status('Error al sincronizar: '+e.message))});
 })();
 </script>
