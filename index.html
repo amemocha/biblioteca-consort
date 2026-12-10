@@ -2964,7 +2964,10 @@ async function synchronizeAll(){
  finally{syncSequence=null;if(needsResync){needsResync=false;queueCloudSync()}}
 }
 window.consorteOrchestraSync=()=>synchronizeAll();
-// Startup sync is manual until the library has opened reliably.
+// Defer automatic synchronization until startup has settled.
+setTimeout(()=>{if(session&&navigator.onLine)queueCloudSync()},30000);
+setInterval(()=>{if(session&&!studyBusy()&&navigator.onLine)queueCloudSync()},300000);
+window.addEventListener('online',()=>{if(session)queueCloudSync()});
 
 
 
