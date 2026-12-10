@@ -440,36 +440,29 @@ listen.onclick=()=>playStudyScore();
 mixPlay.onclick=()=>playStudyScore(true);
 
 function measureAt(score,svg,event){
- const graphic=score.osmd.GraphicSheet;
+ const pages=score.osmd.GraphicSheet.MusicPages;
  const svgs=[...score.host.querySelectorAll('svg')];
- const page=graphic.MusicPages.find(p=>'osmdSvgPage'+p.PageNumber===svg.id)||graphic.MusicPages[svgs.indexOf(svg)]||graphic.MusicPages[0];
+ const page=pages.find(p=>'osmdSvgPage'+p.PageNumber===svg.id)||pages[svgs.indexOf(svg)]||pages[0];
  const matrix=svg.getScreenCTM();
  if(!page||!matrix)return;
  const point=svg.createSVGPoint();point.x=event.clientX;point.y=event.clientY;
  const {x,y}=point.matrixTransform(matrix.inverse());
  let best=null,distance=Infinity;
- const keys=[...score.measureStarts.keys()];
- const measures=graphic.MeasureList||[];
  for(const system of page.MusicSystems){
   for(const staff of system.StaffLines){
    for(const m of staff.Measures){
-    const source=m.parentSourceMeasure||m.ParentSourceMeasure;
-    const index=measures.findIndex(row=>row.includes(m));
-    const key=[source?.MeasureNumber,source?.measureNumber,m.MeasureNumber,index>=0?keys[index]:null].map(String).find(k=>score.measureStarts.has(k));
-    if(!key)continue;
     const stave=m.stave||m.Stave;
-    const pos=m.PositionAndShape;
-    const p=pos?.AbsolutePosition;
-    const left=stave?.getX?.()??(p?.x*10),right=left+(stave?.getWidth?.()??pos?.Size?.width*10);
-    const top=stave?.getYForLine?.(0)??(p?.y*10),bottom=stave?.getYForLine?.(4)??(top+40);
-    if(![left,right,top,bottom].every(Number.isFinite))continue;
+    const key=String((m.parentSourceMeasure||m.ParentSourceMeasure)?.MeasureNumber);
+    if(!stave||!score.measureStarts.has(key))continue;
+    const left=stave.getX(),right=left+stave.getWidth();
+    const top=stave.getYForLine(0),bottom=stave.getYForLine(stave.getNumLines()-1);
     const dx=Math.max(left-x,0,x-right),dy=Math.max(top-y,0,y-bottom);
     const d=dx*dx+dy*dy;
     if(d<distance){distance=d;best=key}
    }
   }
  }
- return best;
+ return distance<=6400?best:null;
 }
 function seekPendingMeasure(score){
  const measure=score.pendingMeasure;
