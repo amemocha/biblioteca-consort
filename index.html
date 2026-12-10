@@ -2371,11 +2371,13 @@ function adoptUnboundOperations(){
  saveOperations(current);localStorage.removeItem(UNBOUND_QUEUE);
 }
 let queuedSyncTimer=null,needsResync=false;
+function studyBusy(){return document.hidden||$('study')?.classList.contains('active')||$('consortGeneralAudio')?.paused===false;}
+function yieldLibrary(){return new Promise(resolve=>setTimeout(resolve,0));}
 function queueCloudSync(){
  if(!session?.access_token||!navigator.onLine)return;
  if(syncSequence){needsResync=true;return}
  clearTimeout(queuedSyncTimer);
- queuedSyncTimer=setTimeout(()=>synchronizeAll().catch(e=>status('Sincronización pendiente: '+e.message)),700);
+ queuedSyncTimer=setTimeout(()=>{if(studyBusy()){queueCloudSync();return} synchronizeAll().catch(e=>status('Sincronización pendiente: '+e.message))},5000);
 }
 window.consorteStudioSyncPending=()=>queueCloudSync();
 function queueOperation(id,kind,previous){
@@ -2754,7 +2756,9 @@ async function pull(){
   );
   const ordered=[...folderRows,...fileRows];
   let added=0,updated=0,removed=0,skippedPending=0,failed=0,firstError='';
+  let processedRows=0;
   for(const row of ordered){
+   if(++processedRows%20===0)await yieldLibrary();
    const original=byLocal.get(row.id);
    if(session.user.id===CONSORT_ADMIN_ID&&(pendingSnapshot[row.id]||pendingOperations()[row.id])){skippedPending++;continue}
    const remoteStamp=row.updated_at;
@@ -2767,7 +2771,7 @@ async function pull(){
     (!row.metadata?.sync_rev||revisionTokens[row.id]===row.metadata.sync_rev));
    if(original&&stampKnown&&(row.metadata?.type==='folder'||original.blob instanceof Blob||original.cloudObjectPath)){
     // Evict only a confirmed cloud copy; never evict pending or unverified content.
-    if(row.metadata?.type==='file'&&row.object_path&&original.blob instanceof Blob&&!pendingOperations()[row.id]&&!readSet(dirtyKey()).has(row.id)){
+    if(row.metadata?.type==='file'&&row.object_path&&original.blob instanceof Blob&&!pendingSnapshot[row.id]&&!pendingOperations()[row.id]){
      const clean={...original,cloudObjectPath:row.object_path,cloudNeedsDownload:true,size:row.metadata?.size??original.blob.size};
      delete clean.blob;
      try{await localPut(clean);byLocal.set(row.id,clean);updated++}catch(error){failed++;if(!firstError)firstError=error.message}
@@ -2848,7 +2852,9 @@ async function pushExisting(){
   }
   // Publish real folders before files, including Audios, Partituras and General.
   const orderedLocal=local.slice().sort((a,b)=>Number(b.type==='folder')-Number(a.type==='folder'));
+  let processedLocal=0;
   for(const item of orderedLocal){
+   if(++processedLocal%20===0)await yieldLibrary();
    if(item.virtual||item.id===CONSORT_UNLINKED_FOLDER_ID)continue;
    const operation=pending[item.id];
    if(operation?.kind==='delete')continue;
@@ -2958,8 +2964,8 @@ async function synchronizeAll(){
  finally{syncSequence=null;if(needsResync){needsResync=false;queueCloudSync()}}
 }
 window.consorteOrchestraSync=()=>synchronizeAll();
-setTimeout(()=>{if(session)synchronizeAll().catch(e=>status('Error al sincronizar: '+e.message))},500);
-setInterval(()=>{if(session&&!document.hidden&&navigator.onLine&&document.getElementById('player')?.paused!==false)synchronizeAll().catch(e=>status('Error al sincronizar: '+e.message))},60000);
+setTimeout(()=>{if(session)queueCloudSync()},3000);
+setInterval(()=>{if(session&&!studyBusy()&&navigator.onLine)queueCloudSync()},180000);
 window.addEventListener('focus',()=>{if(session)queueCloudSync()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session)queueCloudSync()});
 window.addEventListener('online',()=>{if(session)synchronizeAll().catch(e=>status('Error al sincronizar: '+e.message))});
