@@ -99,7 +99,7 @@ const zoom=$('consortXmlZoom');
 const voiceSelect=$('consortXmlVoice');
 const phoneLayout=matchMedia('(max-width: 720px), (pointer: coarse) and (max-width: 1000px)');
 const measuresPerLine=5;
-const studyAudioWorkerUrl=new URL('consorte-study-audio-worker.js?v=20261210-guitar',document.currentScript.src);
+const studyAudioWorkerUrl=new URL('consorte-study-audio-worker.js?v=20261210-bright',document.currentScript.src);
 const status=t=>$('consortXmlStatus').textContent=t;
 function stopXML(){hideOptionalTab();scrollTarget=null;drag=null;view.classList.remove('consort-xml-dragging');generation++;cancelAnimationFrame(raf);raf=0;if(xmlState){try{xmlState.tabRenderer?.clear();xmlState.tabHost?.remove();xmlState.osmd.clear()}catch{}xmlState=null}panel.hidden=true;$('chooseStudyMusicXml').hidden=false;view.classList.remove('consort-xml-notation');$('consortXmlListen').disabled=true;for(const id of ['scorePrev','scoreNext','printScore'])if($(id))$(id).disabled=false}
 const originalReset=resetScore;
