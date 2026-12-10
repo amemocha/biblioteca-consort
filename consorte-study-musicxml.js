@@ -458,10 +458,13 @@ function measureAt(score,svg,event){
    for(const staff of system.StaffLines||[]){
     for(const m of staff.Measures||[]){
      const source=m.parentSourceMeasure||m.ParentSourceMeasure;
-     const key=String(source?.MeasureNumber??source?.measureNumber??m.MeasureNumber);
+     let key=String(source?.MeasureNumber??source?.measureNumber??m.MeasureNumber);
+     if(!score.measureStarts.has(key)){
+      const index=(graphic.MeasureList||[]).findIndex(row=>Array.isArray(row)&&row.includes(m));
+      key=score.indexKeys.get(index);
+     }
      if(!score.measureStarts.has(key))continue;
-     const p=m.PositionAndShape;
-     const pos=p?.AbsolutePosition;
+     const p=m.PositionAndShape,pos=p?.AbsolutePosition;
      const stave=m.stave||m.Stave;
      const left=stave?.getX?.()??pos?.x*10;
      const right=left+(stave?.getWidth?.()??p?.Size?.width*10);
@@ -474,7 +477,7 @@ function measureAt(score,svg,event){
     }
    }
   }
-  return distance<=3600?best:null;
+  return best;
  }catch(error){console.warn('Measure lookup',error);return null}
 }
 function seekPendingMeasure(score){
