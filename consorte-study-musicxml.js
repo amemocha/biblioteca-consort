@@ -228,7 +228,7 @@ function fraction(x){return Number(x?.RealValue)}
 function buildTimeline(osmd){
  const cursor=osmd.cursor;
  cursor.reset();
- const it=iteratorOf(cursor), points=[], starts=new Map();
+ const it=iteratorOf(cursor), points=[], starts=new Map(), indexKeys=new Map();
  let time=0,last=0,bpm=0,lastMeasure=null,lastMeasureBeat=-1;
  while(!it.EndReached&&points.length<60000){
   const beat=fraction(it.CurrentEnrolledTimestamp);
@@ -242,6 +242,7 @@ function buildTimeline(osmd){
    // El inicio de un compás puede quedar antes de su primera nota escrita.
    cursorTime=Math.max(0,time-(beat-measureBeat)*240/(bpm||Number(it.CurrentBpm)||100));
    const key=String(measure.MeasureNumber??Number(it.CurrentMeasureIndex)+1);
+   indexKeys.set(Number(it.CurrentMeasureIndex),key);
    if(!starts.has(key))starts.set(key,[]);
    starts.get(key).push(cursorTime);
    lastMeasure=measure;lastMeasureBeat=measureBeat;
@@ -254,7 +255,7 @@ function buildTimeline(osmd){
  }
  if(!points.length||!it.EndReached)throw Error('Partitura sin recorrido válido');
  cursor.reset();
- return {timeline:points,measureStarts:starts};
+ return {timeline:points,measureStarts:starts,indexKeys};
 }
 
 function voiceKey(entry){
@@ -440,29 +441,42 @@ listen.onclick=()=>playStudyScore();
 mixPlay.onclick=()=>playStudyScore(true);
 
 function measureAt(score,svg,event){
- const pages=score.osmd.GraphicSheet.MusicPages;
- const svgs=[...score.host.querySelectorAll('svg')];
- const page=pages.find(p=>'osmdSvgPage'+p.PageNumber===svg.id)||pages[svgs.indexOf(svg)]||pages[0];
- const matrix=svg.getScreenCTM();
- if(!page||!matrix)return;
- const point=svg.createSVGPoint();point.x=event.clientX;point.y=event.clientY;
- const {x,y}=point.matrixTransform(matrix.inverse());
- let best=null,distance=Infinity;
- for(const system of page.MusicSystems){
-  for(const staff of system.StaffLines){
-   for(const m of staff.Measures){
-    const stave=m.stave||m.Stave;
-    const key=String((m.parentSourceMeasure||m.ParentSourceMeasure)?.MeasureNumber);
-    if(!stave||!score.measureStarts.has(key))continue;
-    const left=stave.getX(),right=left+stave.getWidth();
-    const top=stave.getYForLine(0),bottom=stave.getYForLine(stave.getNumLines()-1);
-    const dx=Math.max(left-x,0,x-right),dy=Math.max(top-y,0,y-bottom);
-    const d=dx*dx+dy*dy;
-    if(d<distance){distance=d;best=key}
+ try{
+  const graphic=score.osmd.GraphicSheet;
+  const pages=graphic.MusicPages||[];
+  const svgs=[...score.host.querySelectorAll('svg[id^="osmdSvgPage"]')];
+  const page=pages.find(p=>'osmdSvgPage'+p.PageNumber===svg.id)||pages[svgs.indexOf(svg)]||pages[0];
+  const matrix=svg.getScreenCTM();
+  if(!page||!matrix)return;
+  const point=svg.createSVGPoint();point.x=event.clientX;point.y=event.clientY;
+  const {x,y}=point.matrixTransform(matrix.inverse());
+  if(!score.graphicalIndices){
+   score.graphicalIndices=new Map();
+   (graphic.MeasureList||[]).forEach((row,i)=>{for(const m of row||[])if(m)score.graphicalIndices.set(m,i)});
+  }
+  let best=null,distance=Infinity;
+  for(const system of page.MusicSystems||[]){
+   for(const staff of system.StaffLines||[]){
+    for(const m of staff.Measures||[]){
+     const source=m.parentSourceMeasure||m.ParentSourceMeasure;
+     const key=score.indexKeys.get(score.graphicalIndices.get(m))??String(source?.MeasureNumber);
+     if(!score.measureStarts.has(key))continue;
+     const p=m.PositionAndShape;
+     const pos=p?.AbsolutePosition;
+     const stave=m.stave||m.Stave;
+     const left=stave?.getX?.()??pos?.x*10;
+     const right=left+(stave?.getWidth?.()??p?.Size?.width*10);
+     const top=stave?.getYForLine?.(0)??pos?.y*10;
+     const bottom=stave?.getYForLine?.(4)??top+40;
+     if(![left,right,top,bottom].every(Number.isFinite))continue;
+     const dx=Math.max(left-x,0,x-right),dy=Math.max(top-y,0,y-bottom);
+     const d=dx*dx+dy*dy;
+     if(d<distance){distance=d;best=key}
+    }
    }
   }
- }
- return distance<=6400?best:null;
+  return best;
+ }catch(error){console.warn('Measure lookup',error);return null}
 }
 function seekPendingMeasure(score){
  const measure=score.pendingMeasure;
@@ -633,6 +647,7 @@ function continuePhoneScore(score){
  },80);
 }
 function layoutStudyScore(score){
+ score.graphicalIndices=null;
  const {host,osmd}=score;
  const mobile=phoneLayout.matches;
  const zoomValue=preferredZoom??(mobile?1:score.desktopZoom);
