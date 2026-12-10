@@ -734,17 +734,19 @@ openLinkedPiece=async function(r){
  const currentFolder=rec(r.parent);
  const siblings=media(r.parent);
  const sameVoice=x=>{const a=role(r.instrument)||role(r.name)||folderRole(currentFolder),b=role(x.instrument)||role(x.name)||folderRole(currentFolder);return !a||!b||a===b};
- const scores=siblings.filter(x=>isXML(x)&&sameVoice(x));
- const audios=siblings.filter(x=>x.kind==='audio'&&sameVoice(x));
+ const sameSong=x=>x.id===r.id||(r.song&&x.song&&norm(r.song)===norm(x.song))||norm(x.name).replace(/\.[^.]+$/,'')===norm(r.name).replace(/\.[^.]+$/,'');
+ const scores=siblings.filter(x=>isXML(x)&&sameVoice(x)&&sameSong(x));
+ const audios=siblings.filter(x=>x.kind==='audio'&&sameVoice(x)&&sameSong(x));
  const explicitAudio=rec(r.audioId);
  const next={...r};
  // La función original conserva las asociaciones explícitas; usar candidatos únicos locales.
- if(!explicitAudio&&audios.length===1)next.audioId=audios[0].id;
+ if(r.kind!=='audio'&&!explicitAudio&&audios.length===1)next.audioId=audios[0].id;
  const opening=oldOpen(next);
  const selection=studySelection;
  await opening;
  if(selection!==studySelection||state.piece?.id!==r.id)return;
- if(!explicitAudio&&audios.length===1&&state.audio?.id!==audios[0].id&&r.kind!=='audio')await chooseAudio(audios[0],selection).catch(e=>{ $('audioName').textContent=e.message });
+ if(!explicitAudio&&audios.length===1&&state.audio?.id!==audios[0].id&&r.kind!=='audio')await chooseAudio(audios[0],selection).catch(e=>{if(selection===studySelection)$('audioName').textContent=e.message });
+ if(selection!==studySelection)return;
  const linked=rec(r.scoreId);
  const xml=isXML(r)?r:isXML(linked)?linked:scores.length===1?scores[0]:null;
  if(xml&&state.score?.id!==xml.id)await chooseScore(xml,selection).catch(()=>{});
