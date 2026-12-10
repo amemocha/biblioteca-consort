@@ -445,39 +445,34 @@ function measureAt(score,svg,event){
   const graphic=score.osmd.GraphicSheet;
   const pages=graphic.MusicPages||[];
   const svgs=[...score.host.querySelectorAll('svg[id^="osmdSvgPage"]')];
-  const page=pages.find(p=>'osmdSvgPage'+p.PageNumber===svg.id)||pages[svgs.indexOf(svg)]||pages[0];
-  if(!page)return;
-  const rect=svg.getBoundingClientRect(),vb=svg.viewBox?.baseVal;
-  const width=vb?.width||svg.width?.baseVal?.value||svg.clientWidth;
-  const height=vb?.height||svg.height?.baseVal?.value||svg.clientHeight;
-  if(!rect.width||!rect.height||!width||!height)return;
-  const x=(event.clientX-rect.left)*width/rect.width+(vb?.x||0);
-  const y=(event.clientY-rect.top)*height/rect.height+(vb?.y||0);
+  const page=pages[svgs.indexOf(svg)]||pages[0];
+  if(!page)return null;
+  const point=svg.createSVGPoint();
+  point.x=event.clientX;point.y=event.clientY;
+  const matrix=svg.getScreenCTM();
+  if(!matrix)return null;
+  const hit=point.matrixTransform(matrix.inverse());
+  const zoom=Number(score.osmd.Zoom)||1;
   let best=null,distance=Infinity;
   for(const system of page.MusicSystems||[]){
    for(const staff of system.StaffLines||[]){
     for(const m of staff.Measures||[]){
-     const source=m.parentSourceMeasure||m.ParentSourceMeasure;
-     let key=String(source?.MeasureNumber??source?.measureNumber??m.MeasureNumber);
-     if(!score.measureStarts.has(key)){
-      const index=(graphic.MeasureList||[]).findIndex(row=>Array.isArray(row)&&row.includes(m));
-      key=score.indexKeys.get(index);
-     }
-     if(!score.measureStarts.has(key))continue;
      const p=m.PositionAndShape,pos=p?.AbsolutePosition;
-     const stave=m.stave||m.Stave;
-     const left=stave?.getX?.()??pos?.x*10;
-     const right=left+(stave?.getWidth?.()??p?.Size?.width*10);
-     const top=stave?.getYForLine?.(0)??pos?.y*10;
-     const bottom=stave?.getYForLine?.(4)??top+40;
-     if(![left,right,top,bottom].every(Number.isFinite))continue;
-     const dx=Math.max(left-x,0,x-right),dy=Math.max(top-y,0,y-bottom);
+     const left=pos?.x*10*zoom,top=pos?.y*10*zoom;
+     const width=p?.Size?.width*10*zoom;
+     if(![left,top,width].every(Number.isFinite)||width<=0)continue;
+     const right=left+width,bottom=top+40*zoom;
+     const dx=Math.max(left-hit.x,0,hit.x-right),dy=Math.max(top-hit.y,0,hit.y-bottom);
      const d=dx*dx+dy*dy*4;
-     if(d<distance){distance=d;best=key}
+     if(d<distance){distance=d;best=m}
     }
    }
   }
-  return best;
+  if(!best||distance>6400)return null;
+  const index=(graphic.MeasureList||[]).findIndex(row=>Array.isArray(row)&&row.includes(best));
+  const source=best.parentSourceMeasure||best.ParentSourceMeasure;
+  const key=score.indexKeys.get(index)??String(source?.MeasureNumber??best.MeasureNumber);
+  return score.measureStarts.has(key)?key:null;
  }catch(error){console.warn('Measure lookup',error);return null}
 }
 function seekPendingMeasure(score){
