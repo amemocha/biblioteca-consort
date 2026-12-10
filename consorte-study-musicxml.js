@@ -290,7 +290,8 @@ function studyVoices(points){
  }
  return groups;
 }
-function studyNotes(points,channels){
+const guitarSemitones={Soprano:12,Alto:7,Tenor:0,Bajo:-5,Contrabajo:-12};
+function studyNotes(points,channels,selectedRole=''){
  const notes=[];
  const heldNotes=new Map();
  const voiceIndices=new Map(channels.flatMap(({keys},index)=>keys.map(key=>[key,index])));
@@ -301,7 +302,8 @@ function studyNotes(points,channels){
    for(const note of entry.Notes){
     if(note.isRest()||!note.Pitch)continue;
     const length=fraction(note.Length);
-    const frequency=note.Pitch.Frequency;
+    const instrumentRole=selectedRole||role(entry.ParentVoice.Parent.Name);
+    const frequency=note.Pitch.Frequency*Math.pow(2,(guitarSemitones[instrumentRole]??0)/12);
     if(!(length>0)||!(frequency>0)||!Number.isFinite(frequency))continue;
     const finish=point.beat+length;
     let lo=index,hi=points.length;
@@ -334,8 +336,8 @@ function studyNotes(points,channels){
  if(total>rate*1800)throw Error('La partitura supera 30 minutos de reproducción');
  return {notes,rate,total,channels:channels.length};
 }
-async function renderStudyAudio(points,isCurrent,channels=[]){
- const input=studyNotes(points,channels);
+async function renderStudyAudio(points,isCurrent,channels=[],selectedRole=''){
+ const input=studyNotes(points,channels,selectedRole);
  if(!isCurrent())return null;
  const worker=new Worker(studyAudioWorkerUrl);
  return new Promise((resolve,reject)=>{
@@ -401,7 +403,7 @@ async function playStudyScore(withMix=false){
  const selection=studySelection,audioRequest=studyAudioRequest;
  const visible=()=>score===xmlState&&selection===studySelection&&$('study').classList.contains('active');
  const current=()=>visible()&&audioRequest===studyAudioRequest;
- const id='xml_generated_'+score.record.id+(score.section?'_'+score.section:'')+(withMix?'_matizado':'');
+ const id='xml_generated_pitch_v2_'+score.record.id+(score.section?'_'+score.section:'')+(withMix?'_matizado':'');
  if(state.audio?.id===id){
   if(score.pendingMeasure)await seekPendingMeasure(score);
   else await player.play().catch(()=>status('Pulsa Reproducir en el reproductor.'));
@@ -417,7 +419,7 @@ async function playStudyScore(withMix=false){
   const routing=window.consorteStudyAudioMix;
   if(withMix&&!(await routing?.prepare()))throw Error('Activa el sonido en el navegador y vuelve a intentar.');
   if(!current())return;
-  const rendered=await renderStudyAudio(score.timeline,current,withMix?score.voices:[]);
+  const rendered=await renderStudyAudio(score.timeline,current,withMix?score.voices:[],score.playbackRole);
   if(!rendered||!current())return;
   // Temporary audio belongs to this view. Use the existing player and its clock.
   await chooseAudio({id,blob:rendered.blob,name:(withMix?'Matizado · ':'Audio generado · ')+score.record.name,kind:'audio'},selection,rendered.tracks);
@@ -742,7 +744,7 @@ chooseScore=async function(r,selection=studySelection,voiceOverride){
   cursorsOptions:[{type:1,color:'#1664e8',alpha:1,follow:false}]
  });
  await loadStudyScore(osmd,source);if(token!==generation||selection!==studySelection||request!==studyScoreRequest){osmd.clear();return}
- const score={host,osmd,source,record:ready,section,desktopZoom:voices.length&&!section?0.85:1,index:-1,key:null,seekRequest:0};
+ const score={host,osmd,source,record:ready,section,playbackRole:section||(!voices.length?(voice||role(r.instrument)||role(r.name)):'')||'',desktopZoom:voices.length&&!section?0.85:1,index:-1,key:null,seekRequest:0};
  layoutStudyScore(score);
  voiceSelect.replaceChildren(new Option('Partitura completa',''),...voices.map(name=>new Option('Guitarra '+name,name)));
  voiceSelect.value=section||'';
