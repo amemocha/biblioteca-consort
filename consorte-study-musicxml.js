@@ -446,11 +446,13 @@ function measureAt(score,svg,event){
   const pages=graphic.MusicPages||[];
   const svgs=[...score.host.querySelectorAll('svg[id^="osmdSvgPage"]')];
   const page=pages.find(p=>'osmdSvgPage'+p.PageNumber===svg.id)||pages[svgs.indexOf(svg)]||pages[0];
-  const matrix=svg.getScreenCTM();
-  if(!page||!matrix)return;
-  const point=svg.createSVGPoint();point.x=event.clientX;point.y=event.clientY;
-  const {x,y}=point.matrixTransform(matrix.inverse());
-  
+  if(!page)return;
+  const rect=svg.getBoundingClientRect(),vb=svg.viewBox?.baseVal;
+  const width=vb?.width||svg.width?.baseVal?.value||svg.clientWidth;
+  const height=vb?.height||svg.height?.baseVal?.value||svg.clientHeight;
+  if(!rect.width||!rect.height||!width||!height)return;
+  const x=(event.clientX-rect.left)*width/rect.width+(vb?.x||0);
+  const y=(event.clientY-rect.top)*height/rect.height+(vb?.y||0);
   let best=null,distance=Infinity;
   for(const system of page.MusicSystems||[]){
    for(const staff of system.StaffLines||[]){
@@ -467,12 +469,12 @@ function measureAt(score,svg,event){
      const bottom=stave?.getYForLine?.(4)??top+40;
      if(![left,right,top,bottom].every(Number.isFinite))continue;
      const dx=Math.max(left-x,0,x-right),dy=Math.max(top-y,0,y-bottom);
-     const d=dx*dx+dy*dy;
+     const d=dx*dx+dy*dy*4;
      if(d<distance){distance=d;best=key}
     }
    }
   }
-  return best;
+  return distance<=3600?best:null;
  }catch(error){console.warn('Measure lookup',error);return null}
 }
 function seekPendingMeasure(score){
