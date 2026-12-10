@@ -1394,9 +1394,9 @@ $('importFolder').onclick=()=>$('folderInput').click();$('folderInput').onchange
   await refresh();
   if(widgetRoute.get('seccion')==='calendario')nav('calendar');
   if(widgetRoute.get('seccion')==='audios')nav('generalplayer');
-  if(consortCanEdit())await importSharedFiles();
+  if(consortCanEdit())setTimeout(()=>importSharedFiles().catch(e=>console.warn('Importación pendiente',e)),60000);
   notify(consortCanEdit()?'Listo para subir archivos.':'Biblioteca de consulta');
-  if(consortSavedAccount())window.consorteOrchestraSync?.();
+  // Automatic cloud sync is scheduled by the cloud module after startup.
  }catch(e){
   notify('Error al iniciar el almacenamiento: '+e.message);
   alert('No se pudo iniciar la biblioteca en este navegador. Intenta abrirla desde un servidor HTTPS o Chrome actualizado.');
@@ -2971,7 +2971,7 @@ window.addEventListener('online',()=>{if(session)queueCloudSync()});
 
 
 
-window.addEventListener('online',()=>{if(session)synchronizeAll().catch(e=>status('Error al sincronizar: '+e.message))});
+window.addEventListener('online',()=>{if(session)queueCloudSync()});
 })();
 </script>
 <script>
