@@ -38,14 +38,16 @@ function writeBlock(buffers, frames, gain) {
 function render({notes, rate, total, channels}) {
  const blockSize=16384;
  const tail=.06;
- const decayStep=Math.exp(-2/rate);
+ const decayStep=Math.exp(-1.8/rate);
+ const brightStep=Math.exp(-13/rate);
  const score=notes.map(({start,stop,frequency,channel})=>{
   const first=Math.round(start*rate);
   const duration=stop-start+tail;
   const increment=2*Math.PI*frequency/rate;
   return {
    first, last:Math.min(total,first+Math.ceil(duration*rate)), duration, channel, increment,
-   sinStep:Math.sin(increment), cosStep:Math.cos(increment)
+   sinStep:Math.sin(increment), cosStep:Math.cos(increment),
+   h2:frequency*2<rate*.46?1:0,h3:frequency*3<rate*.46?1:0,h4:frequency*4<rate*.46?1:0,h5:frequency*5<rate*.46?1:0
   };
  });
  const mix=new Float32Array(blockSize);
@@ -65,18 +67,22 @@ function render({notes, rate, total, channels}) {
     const stem=stems[note.channel];
     const phase=(start-note.first)*note.increment;
     let sin=Math.sin(phase), cos=Math.cos(phase);
-    let decay=Math.exp(-2*(start-note.first)/rate);
+    let decay=Math.exp(-1.8*(start-note.first)/rate);
+    let bright=Math.exp(-13*(start-note.first)/rate);
     for(let sample=start;sample<stop;sample++){
      const time=(sample-note.first)/rate;
-     const envelope=Math.min(1,time/.008)*decay*Math.min(1,(note.duration-time)/tail);
-     // The three harmonics use the same phase as the sustained note.
-     const value=(sin+.7*sin*cos+.12*sin*(3-4*sin*sin))*envelope;
+     const envelope=Math.min(1,time/.003)*decay*Math.min(1,(note.duration-time)/tail);
+     // Nylon-string pluck: upper partials decay faster than the fundamental.
+     const h2=2*sin*cos, h3=sin*(3-4*sin*sin);
+     const h4=2*h2*(1-2*sin*sin), h5=sin*(5-20*sin*sin+16*sin**4);
+     const value=(sin+note.h2*(.18+.36*bright)*h2+note.h3*(.06+.24*bright)*h3+note.h4*.12*bright*h4+note.h5*.07*bright*h5)*envelope;
      mix[sample-first]+=value;
      if(stem)stem[sample-first]+=value;
      const nextSin=sin*note.cosStep+cos*note.sinStep;
      cos=cos*note.cosStep-sin*note.sinStep;
      sin=nextSin;
      decay*=decayStep;
+     bright*=brightStep;
     }
    }
    run(last-first);
