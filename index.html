@@ -2588,9 +2588,7 @@ async function ensureCloudFile(record){
    if(readSet(dirtyKey()).has(latest.id)&&latest.blob instanceof Blob)return latest;
    if(latest.cloudObjectPath&&latest.cloudObjectPath!==path)return ensureCloudFile(latest);
    const loaded={...latest,blob,cloudObjectPath:path,cloudNeedsDownload:false};
-   await localPut(loaded); // Es caché: nunca registrar como cambio ni subir otra copia.
-   const index=state.records.findIndex(r=>r.id===loaded.id);
-   if(index>=0)state.records[index]=loaded;
+   // Cloud-only: return the temporary blob to the caller, not IndexedDB or the library catalog.
    status('Archivo disponible: '+loaded.name);
    return loaded;
   }catch(error){
@@ -2768,7 +2766,12 @@ async function pull(){
    const stampKnown=Boolean(versions[row.id]&&Date.parse(versions[row.id])===Date.parse(remoteStamp)&&
     (!row.metadata?.sync_rev||revisionTokens[row.id]===row.metadata.sync_rev));
    if(original&&stampKnown&&(row.metadata?.type==='folder'||original.blob instanceof Blob||original.cloudObjectPath)){
-    // La metadata y la copia local ya corresponden a esta versión.
+    // Evict only a confirmed cloud copy; never evict pending or unverified content.
+    if(row.metadata?.type==='file'&&row.object_path&&original.blob instanceof Blob&&!pendingOperations()[row.id]&&!readSet(dirtyKey()).has(row.id)){
+     const clean={...original,cloudObjectPath:row.object_path,cloudNeedsDownload:true,size:row.metadata?.size??original.blob.size};
+     delete clean.blob;
+     try{await localPut(clean);byLocal.set(row.id,clean);updated++}catch(error){failed++;if(!firstError)firstError=error.message}
+    }
     continue;
    }
    const meta=row.metadata||{};
