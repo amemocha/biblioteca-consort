@@ -980,7 +980,7 @@ async function openLinkedPiece(r){
  const own=state.records.filter(x=>x.type==='file'&&x.id!==r.id&&valid(x));
  const voice=x=>consortRecordVoice(x);
  const compatible=x=>voice(x)===voice(r);
- const related=own.filter(x=>compatible(x)&&(sameFolder(x)&&!!r.parent||sameSong(x)||sameName(x)&&sameFolder(x)));
+ const related=own.filter(x=>compatible(x)&&(sameSong(x)||sameName(x)&&sameFolder(x)));
  related.sort((a,b)=>Number(sameFolder(b))-Number(sameFolder(a)));
  // Resolver también vínculos guardados desde la otra tarjeta (partitura, audio o tablatura).
  const fields=['scoreId','audioId','tabId'];
@@ -1004,7 +1004,7 @@ async function openLinkedPiece(r){
   const same=options.filter(x=>voice(x)===voice(r));
   return options.length===1?options[0]:same.length===1?same[0]:null;
  }
- const first=predicate=>related.find(predicate);
+ const first=predicate=>{const options=related.filter(predicate);return options.length===1?options[0]:null};
  let score=matches(rec(r.scoreId),'scoreId')?rec(r.scoreId):null;
  let audio=matches(rec(r.audioId),'audioId')?rec(r.audioId):null;
  let tablature=matches(rec(r.tabId),'tabId')?rec(r.tabId):null;
@@ -2583,7 +2583,7 @@ async function ensureCloudFile(record){
    const response=await api('/storage/v1/object/'+BUCKET+'/'+path);
    const blob=await response.blob();
    if(blob.size===0&&Number(mostRecent.size)>0)throw Error('La descarga llegó vacía');
-   const latest=(await allRecords()).find(r=>r.id===mostRecent.id);
+   const latest=state.records.find(r=>r.id===mostRecent.id);
    if(!latest)throw Error('El archivo fue retirado de la biblioteca durante la descarga');
    if(readSet(dirtyKey()).has(latest.id)&&latest.blob instanceof Blob)return latest;
    if(latest.cloudObjectPath&&latest.cloudObjectPath!==path)return ensureCloudFile(latest);
@@ -3591,7 +3591,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   url=URL.createObjectURL(blob);audio.src=url;
   audio.playbackRate=Number(el('cgSpeed').value);audio.preservesPitch=true;
   el('cgStatus').textContent='Audio listo';isLoading=false;
-  startPlayback(token);preloadNext();
+  startPlayback(token);
  }
  async function play(id){
   const r=state.records.find(x=>x.id===id&&isAudio(x));if(!r)return;
@@ -3859,4 +3859,4 @@ p.addEventListener('consort-measure-seek',({detail:{time}})=>{
 p.addEventListener('timeupdate',boundary);p.addEventListener('ended',boundary);
 setInterval(()=>{if(document.hidden||!document.getElementById('study')?.classList.contains('active'))return;const k=key();if(k!==last){last=k;active=null;found=[];signature='';draw()}const s=JSON.stringify(rows());if(s!==signature){signature=s;draw()}},1500);draw();
 })();
-</script><script src="./consorte-study-musicxml.js?v=20261210-measure"></script><script src="./consorte-bass-book.js?v=20261206"></script><link rel="stylesheet" href="./consorte-interface.css?v=20261207-auto"></body></html>
+</script><script src="./consorte-study-musicxml.js?v=20261210-selection"></script><script src="./consorte-bass-book.js?v=20261206"></script><link rel="stylesheet" href="./consorte-interface.css?v=20261207-auto"></body></html>
