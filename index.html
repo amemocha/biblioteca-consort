@@ -3868,4 +3868,22 @@ p.addEventListener('consort-measure-seek',({detail:{time}})=>{
 p.addEventListener('timeupdate',boundary);p.addEventListener('ended',boundary);
 setInterval(()=>{if(document.hidden||!document.getElementById('study')?.classList.contains('active'))return;const k=key();if(k!==last){last=k;active=null;found=[];signature='';draw()}const s=JSON.stringify(rows());if(s!==signature){signature=s;draw()}},1500);draw();
 })();
-</script><script src="./consorte-study-musicxml.js?v=20261210-index-map"></script><script src="./consorte-bass-book.js?v=20261206"></script><link rel="stylesheet" href="./consorte-interface.css?v=20261207-auto"></body></html>
+</script><script>
+(function(){
+ let loading;
+ function loadStudyModule(){
+  if(!loading)loading=new Promise((resolve,reject)=>{
+   const script=document.createElement('script');
+   openLinkedPiece=baseOpen;chooseScore=baseScore;openRecord=baseRecord;
+   script.src='./consorte-study-musicxml.js?v=20261210-lazy-study';
+   script.onload=resolve;script.onerror=()=>{loading=null;reject(Error('No se pudo cargar el visor MusicXML'))};
+   document.head.append(script);
+  });
+  return loading;
+ }
+ const baseOpen=openLinkedPiece,baseScore=chooseScore,baseRecord=openRecord;
+ openLinkedPiece=async function(...args){await loadStudyModule();return openLinkedPiece.apply(this,args)};
+ chooseScore=async function(...args){await loadStudyModule();return chooseScore.apply(this,args)};
+ openRecord=async function(...args){await loadStudyModule();return openRecord.apply(this,args)};
+})();
+</script><script src="./consorte-bass-book.js?v=20261206"></script><link rel="stylesheet" href="./consorte-interface.css?v=20261207-auto"></body></html>
