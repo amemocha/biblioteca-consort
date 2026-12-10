@@ -440,29 +440,34 @@ listen.onclick=()=>playStudyScore();
 mixPlay.onclick=()=>playStudyScore(true);
 
 function measureAt(score,svg,event){
- if(!score.host.contains(svg))return;
- const page=score.osmd.GraphicSheet.MusicPages.find(page=>'osmdSvgPage'+page.PageNumber===svg.id);
+ const pages=score.osmd.GraphicSheet.MusicPages;
+ const svgs=[...score.host.querySelectorAll('svg')];
+ const page=pages.find(p=>'osmdSvgPage'+p.PageNumber===svg.id)||pages[svgs.indexOf(svg)]||pages[0];
  const matrix=svg.getScreenCTM();
  if(!page||!matrix)return;
- // Una nota puede sobresalir del pentagrama. Si se tocó un símbolo,
- // toma como referencia la línea de su propio compás.
- 
- const point=new DOMPoint(event.clientX,event.clientY);
+ const point=svg.createSVGPoint();point.x=event.clientX;point.y=event.clientY;
  const {x,y}=point.matrixTransform(matrix.inverse());
+ let best=null,distance=Infinity;
  for(const system of page.MusicSystems){
-  const top=system.StaffLines[0]?.Measures[0]?.stave;
-  const bottom=system.StaffLines.at(-1)?.Measures[0]?.stave;
-  if(!top||!bottom||y<top.getYForLine(0)-35||y>bottom.getYForLine(bottom.getNumLines()-1)+35)continue;
-  const measure=system.StaffLines[0].Measures.find(({stave,parentSourceMeasure})=>
-   score.measureStarts.has(String(parentSourceMeasure?.MeasureNumber))&&stave&&x>=stave.getX()&&x<stave.getX()+stave.getWidth()
-  );
-  if(measure)return String(measure.parentSourceMeasure.MeasureNumber);
+  for(const staff of system.StaffLines){
+   for(const m of staff.Measures){
+    const stave=m.stave||m.Stave;
+    const key=String((m.parentSourceMeasure||m.ParentSourceMeasure)?.MeasureNumber);
+    if(!stave||!score.measureStarts.has(key))continue;
+    const left=stave.getX(),right=left+stave.getWidth();
+    const top=stave.getYForLine(0),bottom=stave.getYForLine(stave.getNumLines()-1);
+    const dx=Math.max(left-x,0,x-right),dy=Math.max(top-y,0,y-bottom);
+    const d=dx*dx+dy*dy;
+    if(d<distance){distance=d;best=key}
+   }
+  }
  }
+ return distance<=6400?best:null;
 }
 function seekPendingMeasure(score){
  const measure=score.pendingMeasure;
  if(!measure||score!==xmlState||!state.audio||view.hidden||!$('study').classList.contains('active'))return;
- if(player.readyState<1)return;
+ if(player.readyState<1){player.play().catch(()=>{});return;}
  if(!score.measureStarts.get(measure)?.length)return;
  if(score.key!==audioKey())readAlignment();
  const {offset,scale}=values();
@@ -479,13 +484,14 @@ function seekPendingMeasure(score){
  player.currentTime=time;
  follow.checked=true;
  update();
- status('Toca un compás para escuchar desde ahí.');
+ status('Reproduciendo desde el compás '+measure+'.');
  return player.play().catch(()=>{
   if(xmlState===score&&score.seekRequest===request&&state.audio===audio)status('Pulsa Reproducir para escuchar desde el compás '+measure+'.');
  });
 }
 function playFromMeasure(score,measure){
  score.pendingMeasure=measure;
+ status('Compás '+measure+' seleccionado · preparando reproducción…');
  if(listen.disabled)return;
  if(state.audio){seekPendingMeasure(score);return}
  playStudyScore();
@@ -564,7 +570,15 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])view.addEve
    Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)>=(event.pointerType==='mouse'?5:12)||
    Math.abs(view.scrollTop-gesture.top)>2||Math.abs(view.scrollLeft-gesture.left)>2)return;
  const measure=measureAt(gesture.score,gesture.svg,event);
- if(measure)playFromMeasure(gesture.score,measure);
+ if(measure){gesture.score.lastTap=Date.now();playFromMeasure(gesture.score,measure)}
+});
+view.addEventListener('click',event=>{
+ const score=xmlState;if(!score||Date.now()-(score.lastTap||0)<450)return;
+ const svg=event.target.closest?.('svg')||[...score.host.querySelectorAll('svg')].find(el=>{const r=el.getBoundingClientRect();return event.clientX>=r.left&&event.clientX<=r.right&&event.clientY>=r.top&&event.clientY<=r.bottom});
+ if(!svg||!score.host.contains(svg))return;
+ const measure=measureAt(score,svg,event);
+ if(measure){score.lastTap=Date.now();playFromMeasure(score,measure)}
+ else status('No se identificó el compás. Toca dentro del pentagrama.');
 });
 function locateCursor(){
  follow.checked=true;
