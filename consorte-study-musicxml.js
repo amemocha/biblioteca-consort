@@ -446,22 +446,23 @@ function measureAt(score,svg,event){
  // Una nota puede sobresalir del pentagrama. Si se tocó un símbolo,
  // toma como referencia la línea de su propio compás.
  const line=event.target.closest('g.vf-measure')?.querySelector(':scope > path')?.getBoundingClientRect();
- const point=line?.width>0?new DOMPoint(line.left+line.width/2,line.top):new DOMPoint(event.clientX,event.clientY);
+ const point=new DOMPoint(event.clientX,event.clientY);
  const {x,y}=point.matrixTransform(matrix.inverse());
  for(const system of page.MusicSystems){
   const top=system.StaffLines[0]?.Measures[0]?.stave;
   const bottom=system.StaffLines.at(-1)?.Measures[0]?.stave;
-  if(!top||!bottom||y<top.getYForLine(0)-10||y>bottom.getYForLine(bottom.getNumLines()-1)+10)continue;
+  if(!top||!bottom||y<top.getYForLine(0)-35||y>bottom.getYForLine(bottom.getNumLines()-1)+35)continue;
   const measure=system.StaffLines[0].Measures.find(({stave,parentSourceMeasure})=>
    score.measureStarts.has(parentSourceMeasure)&&stave&&x>=stave.getX()&&x<stave.getX()+stave.getWidth()
   );
-  return measure?.parentSourceMeasure;
+  if(measure)return measure.parentSourceMeasure;
  }
 }
 function seekPendingMeasure(score){
  const measure=score.pendingMeasure;
  if(!measure||score!==xmlState||!state.audio||view.hidden||!$('study').classList.contains('active'))return;
- score.pendingMeasure=null;
+ if(player.readyState<1)return;
+ if(!score.measureStarts.get(measure)?.length)return;
  if(score.key!==audioKey())readAlignment();
  const {offset,scale}=values();
  const starts=score.measureStarts.get(measure).map(time=>time*scale+offset);
@@ -471,9 +472,11 @@ function seekPendingMeasure(score){
   status('El audio seleccionado termina antes de este compás.');
   return;
  }
+ score.pendingMeasure=null;
  const request=++score.seekRequest,audio=state.audio;
  player.dispatchEvent(new CustomEvent('consort-measure-seek',{detail:{time}}));
  player.currentTime=time;
+ follow.checked=true;
  update();
  status('Toca un compás para escuchar desde ahí.');
  return player.play().catch(()=>{
@@ -484,13 +487,9 @@ function playFromMeasure(score,measure){
  score.pendingMeasure=measure;
  if(listen.disabled)return;
  if(state.audio){seekPendingMeasure(score);return}
- if(state.piece?.audioId){
-  status('Cargando el audio asociado. También puedes pulsar Escuchar MusicXML.');
-  return;
- }
  playStudyScore();
 }
-player.addEventListener('loadedmetadata',()=>{if(xmlState&&!listen.disabled)seekPendingMeasure(xmlState)});
+player.addEventListener('loadedmetadata',()=>{if(xmlState)seekPendingMeasure(xmlState)});
 
 function scrollScore(top,left){
  const next={
@@ -543,7 +542,7 @@ view.addEventListener('pointerdown',event=>{
 view.addEventListener('pointermove',event=>{
  if(!drag||event.pointerId!==drag.id)return;
  const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
- if(Math.hypot(dx,dy)>=5)drag.moved=true;
+ if(Math.hypot(dx,dy)>=(event.pointerType==='mouse'?5:12))drag.moved=true;
  if(event.pointerType!=='mouse')return;
  if(!(event.buttons&1)){drag=null;view.classList.remove('consort-xml-dragging');return}
  if(!drag.active&&Math.hypot(dx,dy)<4)return;
@@ -561,7 +560,7 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])view.addEve
  const gesture=drag;
  drag=null;view.classList.remove('consort-xml-dragging');
  if(type!=='pointerup'||gesture.active||gesture.moved||gesture.score!==xmlState||
-   Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)>=5||
+   Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)>=(event.pointerType==='mouse'?5:12)||
    Math.abs(view.scrollTop-gesture.top)>2||Math.abs(view.scrollLeft-gesture.left)>2)return;
  const measure=measureAt(gesture.score,gesture.svg,event);
  if(measure)playFromMeasure(gesture.score,measure);
